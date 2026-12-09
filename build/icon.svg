@@ -1,41 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0.15" y1="0" x2="0.85" y2="1">
-      <stop offset="0" stop-color="#1b1747"/>
-      <stop offset="0.55" stop-color="#0b0a22"/>
-      <stop offset="1" stop-color="#05050d"/>
-    </linearGradient>
-    <radialGradient id="aura" cx="0.5" cy="0.52" r="0.75">
-      <stop offset="0" stop-color="#ff8a2a" stop-opacity="0.9"/>
-      <stop offset="0.45" stop-color="#d9480f" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#7c3aed" stop-opacity="0.15"/>
+    <radialGradient id="bg" cx="0.5" cy="0.5" r="0.75">
+      <stop offset="0" stop-color="#4a0613"/>
+      <stop offset="0.5" stop-color="#1c030a"/>
+      <stop offset="1" stop-color="#060104"/>
     </radialGradient>
-    <radialGradient id="fade" cx="256" cy="300" r="300" gradientUnits="userSpaceOnUse">
-      <stop offset="0.35" stop-color="#000"/>
+    <radialGradient id="aura" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ff2a48" stop-opacity="0.75"/>
+      <stop offset="0.5" stop-color="#b3001e" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#b3001e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fade" cx="256" cy="256" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0.3" stop-color="#000"/>
       <stop offset="1" stop-color="#fff"/>
     </radialGradient>
     <mask id="edges">
       <rect width="512" height="512" fill="url(#fade)"/>
     </mask>
-    <linearGradient id="hair" x1="0" y1="0" x2="0.2" y2="1">
-      <stop offset="0" stop-color="#0d0b2a"/>
-      <stop offset="0.6" stop-color="#1d1856"/>
-      <stop offset="1" stop-color="#2c2275"/>
+    <linearGradient id="blade" x1="0" y1="-16" x2="0" y2="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8c96ad"/>
+      <stop offset="0.35" stop-color="#e9edf7"/>
+      <stop offset="0.6" stop-color="#ffffff"/>
+      <stop offset="0.85" stop-color="#ffc2cc"/>
+      <stop offset="1" stop-color="#ff4d66"/>
     </linearGradient>
-    <radialGradient id="iris" cx="262" cy="304" r="66" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fff3b0"/>
-      <stop offset="0.35" stop-color="#ffc226"/>
-      <stop offset="0.7" stop-color="#ff6a1a"/>
-      <stop offset="1" stop-color="#8a1405"/>
-    </radialGradient>
-    <linearGradient id="sclera" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#b9c0e6"/>
-      <stop offset="0.4" stop-color="#f4f6ff"/>
+    <linearGradient id="tsuka" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#14060a"/>
+      <stop offset="1" stop-color="#2a0a12"/>
     </linearGradient>
-    <linearGradient id="streak" x1="404" y1="276" x2="512" y2="210" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffd166"/>
-      <stop offset="0.45" stop-color="#ff6a1a"/>
-      <stop offset="1" stop-color="#b05cff" stop-opacity="0"/>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd27a"/>
+      <stop offset="1" stop-color="#9a5a12"/>
     </linearGradient>
     <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
@@ -44,105 +39,115 @@
     <clipPath id="tile">
       <rect x="16" y="16" width="480" height="480" rx="118"/>
     </clipPath>
-    <clipPath id="eye">
-      <path d="M128 318 C 170 262, 300 242, 404 276 C 360 338, 222 356, 128 318 Z"/>
-    </clipPath>
-    <filter id="blur18" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="18"/>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="7"/>
     </filter>
-    <filter id="blur6" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="6"/>
+    <filter id="blur20" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="20"/>
     </filter>
   </defs>
 
   <!-- tile -->
   <rect x="16" y="16" width="480" height="480" rx="118" fill="url(#bg)"/>
   <g clip-path="url(#tile)">
-    <!-- power-up aura -->
     <rect x="16" y="16" width="480" height="480" fill="url(#aura)"/>
-    <!-- manga focus lines -->
-    <g fill="#ffffff" mask="url(#edges)">
-    <path d="M256 300 L254 -260 L258 -260 Z" transform="rotate(0 256 300)" opacity="0.3"/>
-    <path d="M256 300 L252 -260 L260 -260 Z" transform="rotate(9 256 300)" opacity="0.6"/>
-    <path d="M256 300 L250 -260 L262 -260 Z" transform="rotate(17 256 300)" opacity="0.4"/>
-    <path d="M256 300 L253 -260 L259 -260 Z" transform="rotate(26 256 300)" opacity="0.7"/>
-    <path d="M256 300 L251 -260 L261 -260 Z" transform="rotate(33 256 300)" opacity="0.5"/>
-    <path d="M256 300 L254 -260 L258 -260 Z" transform="rotate(41 256 300)" opacity="0.3"/>
-    <path d="M256 300 L252 -260 L260 -260 Z" transform="rotate(50 256 300)" opacity="0.6"/>
-    <path d="M256 300 L250 -260 L262 -260 Z" transform="rotate(58 256 300)" opacity="0.4"/>
-    <path d="M256 300 L253 -260 L259 -260 Z" transform="rotate(66 256 300)" opacity="0.7"/>
-    <path d="M256 300 L251 -260 L261 -260 Z" transform="rotate(75 256 300)" opacity="0.5"/>
-    <path d="M256 300 L254 -260 L258 -260 Z" transform="rotate(83 256 300)" opacity="0.3"/>
-    <path d="M256 300 L252 -260 L260 -260 Z" transform="rotate(92 256 300)" opacity="0.6"/>
-    <path d="M256 300 L250 -260 L262 -260 Z" transform="rotate(100 256 300)" opacity="0.4"/>
-    <path d="M256 300 L253 -260 L259 -260 Z" transform="rotate(108 256 300)" opacity="0.7"/>
-    <path d="M256 300 L251 -260 L261 -260 Z" transform="rotate(117 256 300)" opacity="0.5"/>
-    <path d="M256 300 L254 -260 L258 -260 Z" transform="rotate(125 256 300)" opacity="0.3"/>
-    <path d="M256 300 L252 -260 L260 -260 Z" transform="rotate(134 256 300)" opacity="0.6"/>
-    <path d="M256 300 L250 -260 L262 -260 Z" transform="rotate(142 256 300)" opacity="0.4"/>
-    <path d="M256 300 L253 -260 L259 -260 Z" transform="rotate(150 256 300)" opacity="0.7"/>
-    <path d="M256 300 L251 -260 L261 -260 Z" transform="rotate(159 256 300)" opacity="0.5"/>
-    <path d="M256 300 L254 -260 L258 -260 Z" transform="rotate(167 256 300)" opacity="0.3"/>
-    <path d="M256 300 L252 -260 L260 -260 Z" transform="rotate(176 256 300)" opacity="0.6"/>
-    <path d="M256 300 L250 -260 L262 -260 Z" transform="rotate(184 256 300)" opacity="0.4"/>
-    <path d="M256 300 L253 -260 L259 -260 Z" transform="rotate(193 256 300)" opacity="0.7"/>
-    <path d="M256 300 L251 -260 L261 -260 Z" transform="rotate(201 256 300)" opacity="0.5"/>
-    <path d="M256 300 L254 -260 L258 -260 Z" transform="rotate(209 256 300)" opacity="0.3"/>
-    <path d="M256 300 L252 -260 L260 -260 Z" transform="rotate(218 256 300)" opacity="0.6"/>
-    <path d="M256 300 L250 -260 L262 -260 Z" transform="rotate(226 256 300)" opacity="0.4"/>
-    <path d="M256 300 L253 -260 L259 -260 Z" transform="rotate(235 256 300)" opacity="0.7"/>
-    <path d="M256 300 L251 -260 L261 -260 Z" transform="rotate(243 256 300)" opacity="0.5"/>
-    <path d="M256 300 L254 -260 L258 -260 Z" transform="rotate(252 256 300)" opacity="0.3"/>
-    <path d="M256 300 L252 -260 L260 -260 Z" transform="rotate(260 256 300)" opacity="0.6"/>
-    <path d="M256 300 L250 -260 L262 -260 Z" transform="rotate(268 256 300)" opacity="0.4"/>
-    <path d="M256 300 L253 -260 L259 -260 Z" transform="rotate(277 256 300)" opacity="0.7"/>
-    <path d="M256 300 L251 -260 L261 -260 Z" transform="rotate(285 256 300)" opacity="0.5"/>
-    <path d="M256 300 L254 -260 L258 -260 Z" transform="rotate(294 256 300)" opacity="0.3"/>
-    <path d="M256 300 L252 -260 L260 -260 Z" transform="rotate(302 256 300)" opacity="0.6"/>
-    <path d="M256 300 L250 -260 L262 -260 Z" transform="rotate(311 256 300)" opacity="0.4"/>
-    <path d="M256 300 L253 -260 L259 -260 Z" transform="rotate(319 256 300)" opacity="0.7"/>
-    <path d="M256 300 L251 -260 L261 -260 Z" transform="rotate(328 256 300)" opacity="0.5"/>
-    <path d="M256 300 L254 -260 L258 -260 Z" transform="rotate(336 256 300)" opacity="0.3"/>
-    <path d="M256 300 L252 -260 L260 -260 Z" transform="rotate(344 256 300)" opacity="0.6"/>
-    <path d="M256 300 L250 -260 L262 -260 Z" transform="rotate(353 256 300)" opacity="0.4"/>
+    <!-- speed lines -->
+    <g fill="#ff6b80" mask="url(#edges)">
+      <path d="M256 256 L254 -300 L258 -300 Z" transform="rotate(0 256 256)" opacity="0.2"/>
+      <path d="M256 256 L251 -300 L261 -300 Z" transform="rotate(11 256 256)" opacity="0.3"/>
+      <path d="M256 256 L252 -300 L260 -300 Z" transform="rotate(20 256 256)" opacity="0.4"/>
+      <path d="M256 256 L253 -300 L259 -300 Z" transform="rotate(31 256 256)" opacity="0.5"/>
+      <path d="M256 256 L254 -300 L258 -300 Z" transform="rotate(40 256 256)" opacity="0.2"/>
+      <path d="M256 256 L251 -300 L261 -300 Z" transform="rotate(52 256 256)" opacity="0.3"/>
+      <path d="M256 256 L252 -300 L260 -300 Z" transform="rotate(61 256 256)" opacity="0.4"/>
+      <path d="M256 256 L253 -300 L259 -300 Z" transform="rotate(70 256 256)" opacity="0.5"/>
+      <path d="M256 256 L254 -300 L258 -300 Z" transform="rotate(82 256 256)" opacity="0.2"/>
+      <path d="M256 256 L251 -300 L261 -300 Z" transform="rotate(91 256 256)" opacity="0.3"/>
+      <path d="M256 256 L252 -300 L260 -300 Z" transform="rotate(100 256 256)" opacity="0.4"/>
+      <path d="M256 256 L253 -300 L259 -300 Z" transform="rotate(113 256 256)" opacity="0.5"/>
+      <path d="M256 256 L254 -300 L258 -300 Z" transform="rotate(122 256 256)" opacity="0.2"/>
+      <path d="M256 256 L251 -300 L261 -300 Z" transform="rotate(131 256 256)" opacity="0.3"/>
+      <path d="M256 256 L252 -300 L260 -300 Z" transform="rotate(142 256 256)" opacity="0.4"/>
+      <path d="M256 256 L253 -300 L259 -300 Z" transform="rotate(151 256 256)" opacity="0.5"/>
+      <path d="M256 256 L254 -300 L258 -300 Z" transform="rotate(160 256 256)" opacity="0.2"/>
+      <path d="M256 256 L251 -300 L261 -300 Z" transform="rotate(172 256 256)" opacity="0.3"/>
+      <path d="M256 256 L252 -300 L260 -300 Z" transform="rotate(181 256 256)" opacity="0.4"/>
+      <path d="M256 256 L253 -300 L259 -300 Z" transform="rotate(190 256 256)" opacity="0.5"/>
+      <path d="M256 256 L254 -300 L258 -300 Z" transform="rotate(203 256 256)" opacity="0.2"/>
+      <path d="M256 256 L251 -300 L261 -300 Z" transform="rotate(212 256 256)" opacity="0.3"/>
+      <path d="M256 256 L252 -300 L260 -300 Z" transform="rotate(221 256 256)" opacity="0.4"/>
+      <path d="M256 256 L253 -300 L259 -300 Z" transform="rotate(232 256 256)" opacity="0.5"/>
+      <path d="M256 256 L254 -300 L258 -300 Z" transform="rotate(241 256 256)" opacity="0.2"/>
+      <path d="M256 256 L251 -300 L261 -300 Z" transform="rotate(250 256 256)" opacity="0.3"/>
+      <path d="M256 256 L252 -300 L260 -300 Z" transform="rotate(262 256 256)" opacity="0.4"/>
+      <path d="M256 256 L253 -300 L259 -300 Z" transform="rotate(271 256 256)" opacity="0.5"/>
+      <path d="M256 256 L254 -300 L258 -300 Z" transform="rotate(280 256 256)" opacity="0.2"/>
+      <path d="M256 256 L251 -300 L261 -300 Z" transform="rotate(293 256 256)" opacity="0.3"/>
+      <path d="M256 256 L252 -300 L260 -300 Z" transform="rotate(302 256 256)" opacity="0.4"/>
+      <path d="M256 256 L253 -300 L259 -300 Z" transform="rotate(311 256 256)" opacity="0.5"/>
+      <path d="M256 256 L254 -300 L258 -300 Z" transform="rotate(322 256 256)" opacity="0.2"/>
+      <path d="M256 256 L251 -300 L261 -300 Z" transform="rotate(331 256 256)" opacity="0.3"/>
+      <path d="M256 256 L252 -300 L260 -300 Z" transform="rotate(340 256 256)" opacity="0.4"/>
+      <path d="M256 256 L253 -300 L259 -300 Z" transform="rotate(352 256 256)" opacity="0.5"/>
     </g>
 
+    <!-- red lightning behind the sword -->
+    <path d="M128 30 L168 112 L138 128 L204 214 L176 226 L236 292" fill="none" stroke="#ff1f3d" stroke-width="14" stroke-linejoin="miter" stroke-linecap="round" filter="url(#glow)" opacity="0.9"/>
+    <path d="M128 30 L168 112 L138 128 L204 214 L176 226 L236 292" fill="none" stroke="#ff2a48" stroke-width="7" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M128 30 L168 112 L138 128 L204 214 L176 226 L236 292" fill="none" stroke="#fff0f3" stroke-width="2" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M168 112 L214 132 L206 150 L252 170" fill="none" stroke="#ff1f3d" stroke-width="8" stroke-linejoin="miter" stroke-linecap="round" filter="url(#glow)" opacity="0.9"/>
+    <path d="M168 112 L214 132 L206 150 L252 170" fill="none" stroke="#ff2a48" stroke-width="4" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M168 112 L214 132 L206 150 L252 170" fill="none" stroke="#fff0f3" stroke-width="1" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M40 330 L100 300 L92 326 L156 304" fill="none" stroke="#ff1f3d" stroke-width="9" stroke-linejoin="miter" stroke-linecap="round" filter="url(#glow)" opacity="0.9"/>
+    <path d="M40 330 L100 300 L92 326 L156 304" fill="none" stroke="#ff2a48" stroke-width="4" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M40 330 L100 300 L92 326 L156 304" fill="none" stroke="#fff0f3" stroke-width="1" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M440 40 L404 100 L426 106 L384 166" fill="none" stroke="#ff1f3d" stroke-width="11" stroke-linejoin="miter" stroke-linecap="round" filter="url(#glow)" opacity="0.9"/>
+    <path d="M440 40 L404 100 L426 106 L384 166" fill="none" stroke="#ff2a48" stroke-width="5" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M440 40 L404 100 L426 106 L384 166" fill="none" stroke="#fff0f3" stroke-width="2" stroke-linejoin="miter" stroke-linecap="round"/>
 
-    <!-- eye glow -->
-    <ellipse cx="266" cy="300" rx="150" ry="56" fill="#ff8a2a" opacity="0.55" filter="url(#blur18)"/>
-
-    <!-- brow: sharp, determined -->
-    <path d="M112 262 L232 222 L408 186 L428 196 L416 206 L240 240 L122 276 Z" fill="#0a0a1c"/>
-
-    <!-- eye -->
-    <path d="M128 318 C 170 262, 300 242, 404 276 C 360 338, 222 356, 128 318 Z" fill="url(#sclera)"/>
-    <g clip-path="url(#eye)">
-      <circle cx="262" cy="304" r="66" fill="url(#iris)"/>
-      <g stroke="#7a1204" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round">
-        <path d="M262 266 L262 248 M289 277 L304 262 M300 304 L318 304 M289 331 L304 346 M262 342 L262 360 M235 331 L220 346 M224 304 L206 304 M235 277 L220 262"/>
+    <!-- katana, drawn flat and turned to the diagonal -->
+    <g transform="translate(256 262) rotate(-45) scale(1.12 1.25)">
+      <!-- glow along the blade -->
+      <rect x="-110" y="-30" width="340" height="60" rx="30" fill="#ff1f3d" opacity="0.55" filter="url(#blur20)"/>
+      <!-- blade with a slight katana curve and an angled tip -->
+      <path d="M-96 -11 Q 70 -21 196 -12 L226 -4 L204 9 Q 70 6 -96 11 Z" fill="url(#blade)"/>
+      <!-- hamon (temper line) and the bright edge -->
+      <path d="M-90 5 Q -70 0 -50 5 T -10 5 T 30 4 T 70 4 T 110 3 T 150 3 T 190 4" fill="none" stroke="#ffffff" stroke-width="2.5" opacity="0.85"/>
+      <path d="M-96 11 Q 70 6 204 9 L226 -4" fill="none" stroke="#ff2a48" stroke-width="2.5"/>
+      <path d="M-96 -11 Q 70 -21 196 -12" fill="none" stroke="#5b647d" stroke-width="2"/>
+      <!-- habaki and tsuba (guard) -->
+      <rect x="-106" y="-13" width="14" height="26" rx="2" fill="url(#gold)"/>
+      <ellipse cx="-112" cy="0" rx="9" ry="34" fill="#1a0a0e" stroke="url(#gold)" stroke-width="4"/>
+      <!-- tsuka (handle) with red wrap -->
+      <rect x="-226" y="-14" width="112" height="28" rx="6" fill="url(#tsuka)"/>
+      <g fill="#d1102e">
+        
+        <path d="M-214 -14 L-198 0 L-214 14 L-206 14 L-190 0 L-206 -14 Z"/>
+        <path d="M-188 -14 L-172 0 L-188 14 L-180 14 L-164 0 L-180 -14 Z"/>
+        <path d="M-162 -14 L-146 0 L-162 14 L-154 14 L-138 0 L-154 -14 Z"/>
       </g>
-      <circle cx="262" cy="304" r="66" fill="none" stroke="#3b0802" stroke-width="5"/>
-      <circle cx="262" cy="306" r="24" fill="#120403"/>
-      <!-- shadow of the upper lid -->
-      <path d="M128 318 C 170 262, 300 242, 404 276 L404 300 C 300 266, 170 286, 128 330 Z" fill="#1b1040" opacity="0.35"/>
-      <!-- sparkles -->
-      <ellipse cx="238" cy="284" rx="15" ry="10" fill="#ffffff" transform="rotate(-25 238 284)"/>
-      <circle cx="284" cy="326" r="6" fill="#ffffff" opacity="0.9"/>
+      <rect x="-234" y="-15" width="12" height="30" rx="4" fill="url(#gold)"/>
     </g>
-    <!-- lids and lashes -->
-    <path d="M122 322 C 168 258, 300 236, 410 272 L446 252 L418 290 C 300 252, 172 274, 134 326 Z" fill="#07070f"/>
-    <path d="M150 326 C 222 352, 340 336, 392 290" fill="none" stroke="#07070f" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
 
-    <!-- spiky hair: swept blades with rim light and a shine band -->
-    <path id="hairShape" d="M0 0 L512 0 L512 170 Q 492 214 496 250 Q 470 218 468 178 Q 438 205 432 224 Q 406 199 404 166 Q 368 194 356 214 Q 332 196 332 170 Q 300 193 292 208 Q 266 188 264 160 Q 228 191 216 214 Q 194 195 196 168 Q 161 201 150 226 Q 127 207 128 180 Q 95 222 86 256 Q 64 232 66 200 Q 36 237 30 266 Q 3 244 0 214 Z" fill="url(#hair)"/>
-    <clipPath id="hairClip"><use href="#hairShape"/></clipPath>
-    <g clip-path="url(#hairClip)">
-      <path d="M46 139 L78 105 L98 117 L132 87 L150 102 L186 75 L204 93 L242 70 L260 90 L298 71 L316 94 L354 80 L372 104 L410 96 L428 122 L462 117 L478 144 L478 162 L462 135 L428 140 L410 114 L372 122 L354 98 L316 112 L298 89 L260 108 L242 88 L204 111 L186 93 L150 120 L132 105 L98 135 L78 123 L46 157  Z" fill="#8c86ff" opacity="0.42"/><g fill="none" stroke="#05040f" stroke-opacity="0.5" stroke-width="3" stroke-linecap="round"><path d="M468 178 Q 458 120 470 40"/><path d="M404 166 Q 394 110 404 30"/><path d="M332 170 Q 322 110 332 30"/><path d="M264 160 Q 254 100 262 24"/><path d="M196 168 Q 186 110 194 30"/><path d="M128 180 Q 118 120 126 40"/><path d="M66 200 Q 56 140 64 60"/></g>
+    <!-- lightning crackling over the blade -->
+    <path d="M486 268 L414 292 L436 314 L352 348 L370 366 L296 400" fill="none" stroke="#ff1f3d" stroke-width="14" stroke-linejoin="miter" stroke-linecap="round" filter="url(#glow)" opacity="0.9"/>
+    <path d="M486 268 L414 292 L436 314 L352 348 L370 366 L296 400" fill="none" stroke="#ff2a48" stroke-width="7" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M486 268 L414 292 L436 314 L352 348 L370 366 L296 400" fill="none" stroke="#fff0f3" stroke-width="2" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M414 292 L420 250 L400 244 L408 206" fill="none" stroke="#ff1f3d" stroke-width="8" stroke-linejoin="miter" stroke-linecap="round" filter="url(#glow)" opacity="0.9"/>
+    <path d="M414 292 L420 250 L400 244 L408 206" fill="none" stroke="#ff2a48" stroke-width="4" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M414 292 L420 250 L400 244 L408 206" fill="none" stroke="#fff0f3" stroke-width="1" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M300 470 L320 420 L300 414 L330 360" fill="none" stroke="#ff1f3d" stroke-width="8" stroke-linejoin="miter" stroke-linecap="round" filter="url(#glow)" opacity="0.9"/>
+    <path d="M300 470 L320 420 L300 414 L330 360" fill="none" stroke="#ff2a48" stroke-width="4" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M300 470 L320 420 L300 414 L330 360" fill="none" stroke="#fff0f3" stroke-width="1" stroke-linejoin="miter" stroke-linecap="round"/>
+    <path d="M150 360 L190 330 L182 316 L226 296 L222 280 L268 262 L262 248 L312 222 L306 208 L356 184" fill="none" stroke="#ff1f3d" stroke-width="10" stroke-linejoin="miter" filter="url(#glow)"/>
+    <path d="M150 360 L190 330 L182 316 L226 296 L222 280 L268 262 L262 248 L312 222 L306 208 L356 184" fill="none" stroke="#ffd6dd" stroke-width="2.5" stroke-linejoin="miter"/>
+    <!-- sparks -->
+    <g fill="#fff0f3">
+      <circle cx="236" cy="292" r="5"/>
+      <circle cx="296" cy="400" r="4"/>
+      <circle cx="384" cy="166" r="4"/>
+      <circle cx="252" cy="170" r="3"/>
     </g>
-    <path d="M512 170 Q 492 214 496 250 Q 470 218 468 178 Q 438 205 432 224 Q 406 199 404 166 Q 368 194 356 214 Q 332 196 332 170 Q 300 193 292 208 Q 266 188 264 160 Q 228 191 216 214 Q 194 195 196 168 Q 161 201 150 226 Q 127 207 128 180 Q 95 222 86 256 Q 64 232 66 200 Q 36 237 30 266 Q 3 244 0 214" fill="none" stroke="#ffb066" stroke-width="4" stroke-linejoin="round" opacity="0.9"/>
-    <!-- glowing energy trail from the eye -->
-    <path d="M396 270 L512 196 L512 232 L404 288 Z" fill="url(#streak)" filter="url(#blur18)" opacity="0.9"/>
-    <path d="M398 274 L520 212 L404 284 Z" fill="url(#streak)"/>
   </g>
 
   <!-- tile edge highlight -->

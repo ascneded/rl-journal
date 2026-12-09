@@ -3,7 +3,7 @@
 // RL Journal NewPath window itself is not the active window. It never takes focus away from the game.
 import { BrowserWindow, screen } from 'electron';
 import { execFile } from 'node:child_process';
-import { overlayScale, type OverlayPosition, type OverlaySize } from '../shared/model';
+import { clampOverlayScale, type OverlayPosition } from '../shared/model';
 import type { TimerState } from '../shared/timer';
 import { log } from './log';
 
@@ -39,14 +39,16 @@ export class OverlayManager {
   private win: BrowserWindow | null = null;
   private enabled = true;
   private position: OverlayPosition = 'top-center';
-  private size: OverlaySize = 'medium';
+  /** Size in % of the normal size. */
+  private size = 100;
   private rlRunning = false;
   private poll: NodeJS.Timeout | null = null;
   private lastState = '';
 
   constructor(private hooks: OverlayHooks) {}
 
-  configure(enabled: boolean, position: OverlayPosition, size: OverlaySize = 'medium') {
+  configure(enabled: boolean, position: OverlayPosition, scalePct = 100) {
+    const size = clampOverlayScale(scalePct);
     const resized = size !== this.size;
     const moved = position !== this.position || resized;
     this.enabled = enabled;
@@ -149,16 +151,16 @@ export class OverlayManager {
   }
 
   private width() {
-    return Math.round(WIDTH * overlayScale(this.size));
+    return Math.round(WIDTH * (this.size / 100));
   }
 
   private height() {
-    return Math.round(HEIGHT * overlayScale(this.size));
+    return Math.round(HEIGHT * (this.size / 100));
   }
 
   /** The overlay page zooms itself to fill the (bigger or smaller) window. */
   private sendScale() {
-    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('overlay:scale', overlayScale(this.size));
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('overlay:scale', (this.size / 100));
   }
 
   private place() {

@@ -1,7 +1,8 @@
 // Pure operations on the journal data (no React). Mutating helpers take a draft copy.
 import {
   DATA_VERSION,
-  OVERLAY_SCALE,
+  clampOverlayScale,
+  OVERLAY_SIZE_PCT,
   type Activity,
   type AppData,
   type Day,
@@ -43,7 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   updateChecks: true,
   timerOverlay: true,
   overlayPosition: 'top-center',
-  overlaySize: 'medium',
+  overlayScale: 100,
   timerHotkey: 'Control+Alt+P',
   timerFinishHotkey: 'Control+Alt+O',
   timerSound: true,
@@ -159,7 +160,12 @@ export function normalizeData(raw: any): AppData {
   if (!MATCH_SORTS.has(data.settings.dayMatchesSort)) data.settings.dayMatchesSort = DEFAULT_SETTINGS.dayMatchesSort;
   if (!ENTRY_SORTS.has(data.settings.dayGamesSort)) data.settings.dayGamesSort = DEFAULT_SETTINGS.dayGamesSort;
   if (data.settings.timeFormat !== 'hours') data.settings.timeFormat = 'days';
-  if (!Object.prototype.hasOwnProperty.call(OVERLAY_SCALE, data.settings.overlaySize)) data.settings.overlaySize = 'medium';
+  // 1.13: the overlay size is a %; 1.12's Small … Extra large become the same size in %.
+  const oldSize = raw.settings?.overlaySize;
+  if (typeof raw.settings?.overlayScale !== 'number' && typeof oldSize === 'string' && Object.prototype.hasOwnProperty.call(OVERLAY_SIZE_PCT, oldSize))
+    data.settings.overlayScale = OVERLAY_SIZE_PCT[oldSize as keyof typeof OVERLAY_SIZE_PCT];
+  data.settings.overlayScale = clampOverlayScale(data.settings.overlayScale);
+  delete data.settings.overlaySize;
   const colors = data.settings.customColors;
   if (colors && typeof colors === 'object') {
     const clean = Object.fromEntries(Object.entries(colors).filter(([k, v]) => COLOR_KEYS.has(k) && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)));

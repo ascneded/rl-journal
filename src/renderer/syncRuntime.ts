@@ -84,7 +84,7 @@ export function startSyncRuntime() {
       updateChecks: s.updateChecks,
       timerOverlay: s.timerOverlay,
       overlayPosition: s.overlayPosition,
-      overlaySize: s.overlaySize,
+      overlayScale: s.overlayScale,
       timerHotkey: s.timerHotkey,
       timerFinishHotkey: s.timerFinishHotkey,
     };

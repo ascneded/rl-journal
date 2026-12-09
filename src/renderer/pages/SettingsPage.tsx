@@ -47,7 +47,7 @@ import { ShortcutInput } from '../components/ShortcutInput';
 import { AppearanceSettings } from '../components/Appearance';
 import { fmtMinutes, uid } from '../lib/format';
 import { allSeasonTexts } from '../lib/textExport';
-import type { Measure, Section } from '../../shared/model';
+import { clampOverlayScale, OVERLAY_SCALE_MAX, OVERLAY_SCALE_MIN, type Measure, type Section } from '../../shared/model';
 
 function countEntries(data: ReturnType<typeof useStore.getState>['data'], pred: (activityId: string) => boolean) {
   let n = 0;
@@ -807,18 +807,24 @@ export function SettingsPage() {
                 <div className="row between" style={{ padding: '10px 0' }}>
                   <div>
                     <div style={{ fontWeight: 500 }}>Overlay size</div>
-                    <div className="muted small">How big the timer is on top of the game.</div>
+                    <div className="muted small">How big the timer is on top of the game, in % of its normal size.</div>
                   </div>
-                  <Segmented
-                    value={settings.overlaySize}
-                    onChange={(v) => set('overlaySize', v)}
-                    options={[
-                      { value: 'small', label: 'Small' },
-                      { value: 'medium', label: 'Medium' },
-                      { value: 'large', label: 'Large' },
-                      { value: 'xlarge', label: 'Extra large' },
-                    ]}
-                  />
+                  <div className="row" style={{ gap: 10, alignItems: 'center' }}>
+                    <input
+                      type="range"
+                      className="overlay-scale"
+                      min={OVERLAY_SCALE_MIN}
+                      max={OVERLAY_SCALE_MAX}
+                      step={5}
+                      value={settings.overlayScale}
+                      onChange={(e) => set('overlayScale', clampOverlayScale(Number(e.target.value)))}
+                      aria-label="Overlay size in percent"
+                    />
+                    <span style={{ fontWeight: 600, minWidth: 44, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{settings.overlayScale}%</span>
+                    <button className="btn small ghost" disabled={settings.overlayScale === 100} onClick={() => set('overlayScale', 100)} title="Back to the normal size">
+                      Reset
+                    </button>
+                  </div>
                 </div>
               )}
               <div className="row between" style={{ padding: '10px 0', alignItems: 'flex-start' }}>

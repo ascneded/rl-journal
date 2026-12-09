@@ -50,7 +50,7 @@ export interface TimerCompletion {
   early: boolean;
 }
 
-export type TimerAction = 'pause' | 'resume' | 'toggle' | 'finish' | 'cancel';
+export type TimerAction = 'pause' | 'resume' | 'toggle' | 'finish' | 'cancel' | 'add1' | 'add5' | 'add10';
 /** Where a timer command came from (written to the log, to tell what works in game). */
 export type TimerSource = 'app' | 'overlay' | 'hotkey';
 
@@ -126,4 +126,24 @@ export function earlyMinutes(t: TimerState, now = Date.now()) {
   const ms = elapsedMs(t, now);
   if (ms < 30_000) return 0;
   return Math.max(1, Math.round(ms / 60_000));
+}
+
+/** Adding time to a countdown: +1, +5 or +10 minutes. */
+export const ADD_TIME_ACTIONS = { add1: 1, add5: 5, add10: 10 } as const;
+export type AddTimeAction = keyof typeof ADD_TIME_ACTIONS;
+export function isAddTime(action: unknown): action is AddTimeAction {
+  return typeof action === 'string' && Object.prototype.hasOwnProperty.call(ADD_TIME_ACTIONS, action);
+}
+
+/**
+ * Give a countdown more time. A finished one starts running again for the extra minutes (it then
+ * logs its full new length); a running, paused or ready one just gets longer.
+ */
+export function extendTimer(t: TimerState, ms: number, now = Date.now()): TimerState {
+  if (isCountUp(t) || isCount(t) || ms <= 0) return t;
+  if (isEnded(t)) {
+    const { endedAt: _endedAt, ...rest } = t;
+    return { ...rest, durationMs: t.durationMs + ms, accumulatedMs: t.durationMs, startedAt: now };
+  }
+  return { ...t, durationMs: t.durationMs + ms };
 }

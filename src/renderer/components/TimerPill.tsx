@@ -1,8 +1,8 @@
 // Running timer in the top bar: always visible while a timer exists, with pause / stop / cancel.
 import { useEffect, useRef, useState } from 'react';
-import { Check, ListChecks, Pause, Play, Square, Timer, Watch, X } from 'lucide-react';
+import { Check, ListChecks, Pause, Play, Plus, Square, Timer, Watch, X } from 'lucide-react';
 import { useStore } from '../store';
-import { displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, type TimerState } from '../../shared/timer';
+import { ADD_TIME_ACTIONS, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, type TimerState } from '../../shared/timer';
 import { fmtMinutes } from '../lib/format';
 import { confirmDialog } from './ui';
 
@@ -119,9 +119,14 @@ export function TimerPill() {
           </span>
         </button>
         {ended ? (
-          <button className="tp-btn" onClick={actions.finish} title={`Log it (${fmtMinutes(fullMinutes(timer))})`} aria-label="Log the finished timer">
-            <Check size={13} />
-          </button>
+          <>
+            <button className="tp-btn tp-plus" onClick={() => window.rlj.timerControl('add5')} title="Add 5 more minutes" aria-label="Add 5 more minutes">
+              +5
+            </button>
+            <button className="tp-btn" onClick={actions.finish} title={`Log it (${fmtMinutes(fullMinutes(timer))})`} aria-label="Log the finished timer">
+              <Check size={13} />
+            </button>
+          </>
         ) : (
           <>
             <button className="tp-btn" onClick={actions.toggle} title={ready ? 'Start' : running ? 'Pause' : 'Resume'} aria-label={ready ? 'Start timer' : running ? 'Pause timer' : 'Resume timer'}>
@@ -240,6 +245,7 @@ function ClockButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
         <button className="btn small primary" onClick={async () => (await actions.finish()) && onDone?.()}>
           <Check size={14} /> Done: log {fmtMinutes(fullMinutes(timer))}
         </button>
+        <AddTimeButtons />
         <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
           <X size={14} /> Discard
         </button>
@@ -320,5 +326,18 @@ export function RunningTimerCard() {
       </div>
       <TimerButtons timer={timer} />
     </div>
+  );
+}
+
+/** More time for a countdown: on a finished one it starts again for the extra minutes. */
+export function AddTimeButtons() {
+  return (
+    <>
+      {(['add1', 'add5', 'add10'] as const).map((a) => (
+        <button key={a} className="btn small" onClick={() => window.rlj.timerControl(a)} title={`Add ${ADD_TIME_ACTIONS[a]} more minute${ADD_TIME_ACTIONS[a] > 1 ? 's' : ''}`}>
+          <Plus size={14} /> {ADD_TIME_ACTIONS[a]} min
+        </button>
+      ))}
+    </>
   );
 }

@@ -4,8 +4,11 @@ import { app } from 'electron';
 import { promises as fs, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  ADD_TIME_ACTIONS,
   earlyMinutes,
+  extendTimer,
   fullMinutes,
+  isAddTime,
   isCount,
   isCountUp,
   isEnded,
@@ -90,6 +93,15 @@ export class TimerService {
     }
     const now = Date.now();
     if (action !== 'cancel') log('timer', action, { source, running: isRunning(t) });
+    // More time for a countdown (also after it finished: it runs again for the extra minutes).
+    if (isAddTime(action)) {
+      if (isCount(t) || isCountUp(t)) return t;
+      this.timer = extendTimer(t, ADD_TIME_ACTIONS[action] * 60_000, now);
+      this.changed();
+      return this.timer;
+    }
+    // The pause key / ▶ on a finished countdown adds 5 minutes (handy in game).
+    if (isEnded(t) && !isCount(t) && action === 'toggle') return this.control('add5', source);
     // A count has no clock and a finished countdown has nothing left: pausing does nothing, done logs it.
     if ((isCount(t) || isEnded(t)) && (action === 'pause' || action === 'resume' || action === 'toggle')) return t;
     switch (action) {

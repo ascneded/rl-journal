@@ -9,7 +9,7 @@ import { integrateAppImage, onWayland, relaunchUnderXWayland, setLinuxAutostart 
 import { log } from './log';
 import { scheduleRelaunchAfterWindowsUpdate } from './relaunch';
 import type { LiveMatchResult, MainSettings } from '../shared/model';
-import { isCount, isEnded, isReady, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
+import { isAddTime, isCount, isEnded, isReady, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
 import { TimerService } from './timer';
 import { OverlayManager } from './overlay';
 import { playlistInfo } from '../shared/playlists';
@@ -118,8 +118,9 @@ function registerKey(want: string, current: string, action: () => void): string 
 function syncHotkey() {
   const t = timer.get();
   const active = !!t && !hotkeysSuspended;
-  // A count (amount on the overlay) or a finished countdown can't be paused: only the done shortcut is taken.
-  const pausable = active && !isCount(t) && !isEnded(t);
+  // A count (amount on the overlay) can't be paused: only the done shortcut is taken. On a finished
+  // countdown the pause shortcut adds 5 minutes (unless it's the same key as done).
+  const pausable = active && !isCount(t) && (!isEnded(t) || finishHotkey !== timerHotkey);
   registeredHotkey = registerKey(pausable ? timerHotkey : '', registeredHotkey, () => timerCommand('toggle', 'hotkey'));
   const fin = active && (finishHotkey !== timerHotkey || !pausable) ? finishHotkey : '';
   registeredFinish = registerKey(fin, registeredFinish, () => timerCommand('finish', 'hotkey'));
@@ -142,7 +143,7 @@ function checkHotkey(accel: string): 'ok' | 'taken' | 'invalid' {
 const lastCommand = new Map<TimerAction, number>();
 function timerCommand(action: TimerAction, source: TimerSource) {
   const now = Date.now();
-  if ((action === 'toggle' || action === 'finish') && now - (lastCommand.get(action) ?? 0) < 400) return timer.get();
+  if ((action === 'toggle' || action === 'finish' || isAddTime(action)) && now -(lastCommand.get(action) ?? 0) < 400) return timer.get();
   lastCommand.set(action, now);
   const result = timer.control(action, source);
   if (source !== 'app') overlay.flash(action);
@@ -173,7 +174,7 @@ const overlay = new OverlayManager({
   gameConnected: () => live.getStatus().state === 'connected',
   getTimer: () => timer.get(),
   hint: () =>
-    [registeredHotkey && `${keyLabel(registeredHotkey)}: ${isReady(timer.get()) ? 'start' : 'pause'}`, registeredFinish && `${keyLabel(registeredFinish)}: done`].filter(Boolean).join(' · '),
+    [registeredHotkey && `${keyLabel(registeredHotkey)}: ${isReady(timer.get()) ? 'start' : isEnded(timer.get()) ? '+5 min' : 'pause'}`, registeredFinish && `${keyLabel(registeredFinish)}: done`].filter(Boolean).join(' · '),
 });
 
 const updater = new Updater({
@@ -405,7 +406,7 @@ function registerIpc() {
     timerHotkey = typeof s.timerHotkey === 'string' ? s.timerHotkey : 'Control+Alt+P';
     finishHotkey = typeof s.timerFinishHotkey === 'string' ? s.timerFinishHotkey : 'Control+Alt+O';
     syncHotkey();
-    overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center', s.overlaySize ?? 'medium');
+    overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center', s.overlayScale ?? 100);
     if (!app.isPackaged) return;
     if (isWin) app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] });
     else void setLinuxAutostart(!!s.startWithWindows);

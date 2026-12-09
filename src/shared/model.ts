@@ -246,8 +246,10 @@ export interface Settings {
   /** Show the small timer overlay on top of Rocket League while a timer runs. */
   timerOverlay: boolean;
   overlayPosition: OverlayPosition;
-  /** How big the in-game timer overlay is (1.12). */
-  overlaySize: OverlaySize;
+  /** How big the in-game timer overlay is, in % of its normal size (1.13; 100 = normal). */
+  overlayScale: number;
+  /** 1.12 only: the size picked from 4 sizes. Turned into overlayScale when the file is loaded. */
+  overlaySize?: OverlaySize;
   /** Global shortcut that pauses / resumes the timer, also while in game ('' = off). Electron accelerator. */
   timerHotkey: string;
   /** Global shortcut that stops the timer / stopwatch and logs the time so far ('' = off). */
@@ -309,11 +311,18 @@ export interface RlSeasonInfo {
 
 export type OverlayPosition = 'top-left' | 'top-center' | 'top-right';
 
-/** Sizes of the in-game timer overlay and how much each one scales it. */
+/** 1.12's overlay sizes (Small … Extra large) and the % each one became in 1.13. */
 export type OverlaySize = 'small' | 'medium' | 'large' | 'xlarge';
-export const OVERLAY_SCALE: Record<OverlaySize, number> = { small: 0.8, medium: 1, large: 1.3, xlarge: 1.6 };
-export function overlayScale(size: unknown): number {
-  return typeof size === 'string' && Object.prototype.hasOwnProperty.call(OVERLAY_SCALE, size) ? OVERLAY_SCALE[size as OverlaySize] : 1;
+export const OVERLAY_SIZE_PCT: Record<OverlaySize, number> = { small: 80, medium: 100, large: 130, xlarge: 160 };
+
+/** Overlay size limits, in %. */
+export const OVERLAY_SCALE_MIN = 50;
+export const OVERLAY_SCALE_MAX = 250;
+
+/** A whole % between the limits (100 for anything that isn't a number). */
+export function clampOverlayScale(pct: unknown): number {
+  const n = typeof pct === 'number' && Number.isFinite(pct) ? Math.round(pct) : 100;
+  return Math.min(OVERLAY_SCALE_MAX, Math.max(OVERLAY_SCALE_MIN, n));
 }
 
 /** Settings the main process needs (sent whenever they change). */
@@ -324,7 +333,8 @@ export interface MainSettings {
   updateChecks: boolean;
   timerOverlay: boolean;
   overlayPosition: OverlayPosition;
-  overlaySize?: OverlaySize;
+  /** Overlay size in % (1.13). */
+  overlayScale?: number;
   timerHotkey: string;
   timerFinishHotkey: string;
 }

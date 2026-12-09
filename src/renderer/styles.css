@@ -3915,3 +3915,17 @@ button.badge.open-badge:hover {
   vertical-align: -1px;
   cursor: help;
 }
+
+/* 1.13: "+5" on a finished timer in the top bar. */
+.timer-pill .tp-btn.tp-plus {
+  width: 32px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 1.13: overlay size slider in Settings. */
+.overlay-scale {
+  width: 180px;
+  accent-color: var(--blue, #3b82f6);
+  cursor: pointer;
+}

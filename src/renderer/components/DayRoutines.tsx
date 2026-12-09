@@ -228,9 +228,14 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
               )}
               {!st.done &&
                 (live && isEnded(live) ? (
-                  <button className="icon-btn on-toggle" title="Done: log it" aria-label="Log the finished timer" onClick={() => window.rlj.timerControl('finish')}>
-                    <Check size={15} />
-                  </button>
+                  <>
+                    <button className="icon-btn" title="Add 5 more minutes" aria-label="Add 5 more minutes" style={{ fontSize: 12, fontWeight: 700 }} onClick={() => window.rlj.timerControl('add5')}>
+                      +5
+                    </button>
+                    <button className="icon-btn on-toggle" title="Done: log it" aria-label="Log the finished timer" onClick={() => window.rlj.timerControl('finish')}>
+                      <Check size={15} />
+                    </button>
+                  </>
                 ) : live && !isCount(live) ? (
                   <button
                     className={`icon-btn ${isReady(live) ? 'on-toggle' : ''}`}
