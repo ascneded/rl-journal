@@ -37,8 +37,8 @@ Your journal is never replaced, not by updates and not by running the installer 
 
 ### Uninstall
 
-- **Windows:** Settings → Apps → **RL Journal NewPath** → Uninstall. Your journal stays in `%APPDATA%RL Journal NewPath`; delete that folder too if you want it gone.
-- **Linux:** delete the AppImage, plus `~/.local/share/applications/rl-journal.desktop` and `~/.local/share/icons/hicolor/512x512/apps/rl-journal.png` (the app-menu entry). If you turned on *Start when I log in*, also delete `~/.config/autostart/rl-journal.desktop`. Your journal is in `~/.config/RL Journal NewPath`.
+- **Windows:** Settings → Apps → **RL Journal NewPath** → Uninstall. Your journal stays in `%APPDATA%\RL Journal`; delete that folder too if you want it gone.
+- **Linux:** delete the AppImage, plus `~/.local/share/applications/rl-journal.desktop` and `~/.local/share/icons/hicolor/512x512/apps/rl-journal.png` (the app-menu entry). If you turned on *Start when I log in*, also delete `~/.config/autostart/rl-journal.desktop`. Your journal is in `~/.config/RL Journal`.
 
 ## Features
 
@@ -109,8 +109,8 @@ RL Journal NewPath uses Rocket League's official [Stats API](https://www.rocketl
 
 ### Your data
 - Everything is stored locally on your computer. There's no account and no cloud.
-  - Windows: `%APPDATA%\RL Journal NewPath\journal.json`
-  - Linux: `~/.config/RL Journal NewPath/journal.json`
+  - Windows: `%APPDATA%\RL Journal\journal.json`
+  - Linux: `~/.config/RL Journal/journal.json`
 - A daily backup is kept for 14 days, and you can export and import backups in Settings.
 
 ## Build from source
