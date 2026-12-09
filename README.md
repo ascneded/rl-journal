@@ -11,19 +11,19 @@ Plan your season, log what you practise every day, and let your games log themse
 | | Windows 10 / 11 | Linux (x86_64) |
 |---|---|---|
 | **File** | `RL-Journal-Setup-<version>.exe` | `RL-Journal-x86_64.AppImage` |
-| **Get it** | [Latest release](https://github.com/GAGBI123/rl-journal/releases/latest) | [Download AppImage](https://github.com/GAGBI123/rl-journal/releases/latest/download/RL-Journal-x86_64.AppImage) |
+| **Get it** | [Latest release](https://github.com/ascneded/rl-journal/releases/latest) | [Download AppImage](https://github.com/ascneded/rl-journal/releases/latest/download/RL-Journal-x86_64.AppImage) |
 
 Free and open source ([MIT](LICENSE)). See the [code signing policy](#code-signing-policy) and [privacy policy](#privacy-policy).
 
 ### Install on Windows
 
-1. Download `RL-Journal-Setup-<version>.exe` from the [latest release](https://github.com/GAGBI123/rl-journal/releases/latest).
+1. Download `RL-Journal-Setup-<version>.exe` from the [latest release](https://github.com/ascneded/rl-journal/releases/latest).
 2. Run it. Until code signing is active (see the [code signing policy](#code-signing-policy)), Windows may say *"Windows protected your PC"*. Click **More info → Run anyway**.
 3. Pick where to install, and RL Journal opens. It's in your Start menu and on your desktop.
 
 ### Install on Linux
 
-1. Download [`RL-Journal-x86_64.AppImage`](https://github.com/GAGBI123/rl-journal/releases/latest/download/RL-Journal-x86_64.AppImage). Keep it somewhere permanent, such as `~/Applications`.
+1. Download [`RL-Journal-x86_64.AppImage`](https://github.com/ascneded/rl-journal/releases/latest/download/RL-Journal-x86_64.AppImage). Keep it somewhere permanent, such as `~/Applications`.
 2. Allow it to run: right-click → **Properties** → **Permissions** → tick *Allow executing file as program* (or run `chmod +x RL-Journal-x86_64.AppImage`).
 3. Double-click it. On first start it adds **RL Journal** to your app menu, so after that you can open it like any other app.
 
@@ -118,7 +118,7 @@ RL Journal uses Rocket League's official [Stats API](https://www.rocketleague.co
 Requires [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
-git clone https://github.com/GAGBI123/rl-journal.git
+git clone https://github.com/ascneded/rl-journal.git
 cd rl-journal
 npm install
 npm run dev          # run with hot reload
@@ -152,8 +152,8 @@ Bump `version` in `package.json`, commit, and run `npm run release`. It tags the
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). *(Applied for; Windows releases are signed from the first release after approval.)*
 
-- Committers and reviewers: [GAGBI123](https://github.com/GAGBI123)
-- Approvers: [GAGBI123](https://github.com/GAGBI123)
+- Committers and reviewers: [ascneded](https://github.com/ascneded)
+- Approvers: [ascneded](https://github.com/ascneded)
 
 Every release is built by GitHub Actions from the source code in this repository (see `.github/workflows/build.yml`), and every signing request is approved by hand.
 
@@ -176,7 +176,7 @@ Fonts: [Inter](https://github.com/rsms/inter) and [Outfit](https://github.com/Ou
 
 ## License
 
-[MIT](LICENSE) © GAGBI123
+[MIT](LICENSE) © GAGBI123, ascneded
 
 ---
 

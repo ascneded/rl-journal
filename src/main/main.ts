@@ -462,7 +462,7 @@ function registerIpc() {
   // Newer Rocket League season dates from the project's GitHub (only when update checks are on).
   ipcMain.handle('seasons:fetch', async () => {
     try {
-      const res = await net.fetch('https://raw.githubusercontent.com/GAGBI123/rl-journal/main/seasons.json', {
+      const res = await net.fetch('https://raw.githubusercontent.com/ascneded/rl-journal/main/seasons.json', {
         signal: AbortSignal.timeout(8000),
         cache: 'no-cache',
       });

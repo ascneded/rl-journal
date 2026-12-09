@@ -1,14 +1,14 @@
 {
   "name": "rl-journal",
   "productName": "RL Journal",
-  "version": "1.10.2",
+  "version": "1.10.3",
   "description": "Rocket League training & games journal with season tracking, statistics and automatic game logging.",
   "author": "RL Journal",
   "license": "MIT",
-  "homepage": "https://github.com/GAGBI123/rl-journal",
+  "homepage": "https://github.com/ascneded/rl-journal",
   "repository": {
     "type": "git",
-    "url": "https://github.com/GAGBI123/rl-journal.git"
+    "url": "https://github.com/ascneded/rl-journal.git"
   },
   "private": true,
   "main": "dist-electron/main.js",
@@ -59,7 +59,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "GAGBI123",
+        "owner": "ascneded",
         "repo": "rl-journal",
         "releaseType": "release"
       }

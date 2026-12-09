@@ -137,7 +137,7 @@ export function AboutPage() {
         <p className="muted small">
           Open source under the MIT license. Fonts: Inter and Outfit (SIL Open Font License). Not affiliated with Psyonix or Epic Games.
         </p>
-        <button className="btn" onClick={() => window.rlj.openExternal('https://github.com/GAGBI123/rl-journal')}>
+        <button className="btn" onClick={() => window.rlj.openExternal('https://github.com/ascneded/rl-journal')}>
           <ExternalLink size={15} /> RL Journal on GitHub
         </button>
       </div>
