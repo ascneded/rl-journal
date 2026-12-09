@@ -32,7 +32,7 @@ if (run('git', ['ls-remote', '--tags', 'origin', tag])) {
 }
 
 run('git', ['push', 'origin', 'HEAD'], { inherit: true });
-if (!run('git', ['tag', '--list', tag])) run('git', ['tag', '-a', tag, '-m', `RL Journal ${pkg.version}`]);
+if (!run('git', ['tag', '--list', tag])) run('git', ['tag', '-a', tag, '-m', `RL Journal NewPath ${pkg.version}`]);
 run('git', ['push', 'origin', tag], { inherit: true });
 const commit = run('git', ['rev-list', '-n', '1', tag]);
 console.log(`• Pushed ${tag} (${commit.slice(0, 7)}). Waiting for the build to start…`);

@@ -20,7 +20,7 @@ export const THEMES: ThemeInfo[] = [
   {
     id: 'classic',
     name: 'Classic',
-    desc: 'The original RL Journal look.',
+    desc: 'The original RL Journal NewPath look.',
     base: { accent: '#3987e5', accent2: '#f0782f', background: '#070b16', surface: '#0e1424', text: '#eef2fa', win: '#22b35a', loss: '#e66767' },
   },
 ];

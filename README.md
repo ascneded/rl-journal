@@ -1,4 +1,4 @@
-# RL Journal
+# RL Journal NewPath
 
 **A training and games journal for Rocket League, for Windows and Linux.**
 
@@ -19,26 +19,26 @@ Free and open source ([MIT](LICENSE)). See the [code signing policy](#code-signi
 
 1. Download `RL-Journal-Setup-<version>.exe` from the [latest release](https://github.com/ascneded/rl-journal/releases/latest).
 2. Run it. Until code signing is active (see the [code signing policy](#code-signing-policy)), Windows may say *"Windows protected your PC"*. Click **More info → Run anyway**.
-3. Pick where to install, and RL Journal opens. It's in your Start menu and on your desktop.
+3. Pick where to install, and RL Journal NewPath opens. It's in your Start menu and on your desktop.
 
 ### Install on Linux
 
 1. Download [`RL-Journal-x86_64.AppImage`](https://github.com/ascneded/rl-journal/releases/latest/download/RL-Journal-x86_64.AppImage). Keep it somewhere permanent, such as `~/Applications`.
 2. Allow it to run: right-click → **Properties** → **Permissions** → tick *Allow executing file as program* (or run `chmod +x RL-Journal-x86_64.AppImage`).
-3. Double-click it. On first start it adds **RL Journal** to your app menu, so after that you can open it like any other app.
+3. Double-click it. On first start it adds **RL Journal NewPath** to your app menu, so after that you can open it like any other app.
 
 Works on any modern 64-bit distribution (Arch / CachyOS, Fedora, Ubuntu, Debian, openSUSE…), no extra libraries needed.
 
 ### Updates
 
-RL Journal updates itself. New versions are downloaded in the background and installed when you're not in a match or using the app, and you get a message when it's done. You can turn that off in **Settings → App & updates** and install updates with one click instead.
+RL Journal NewPath updates itself. New versions are downloaded in the background and installed when you're not in a match or using the app, and you get a message when it's done. You can turn that off in **Settings → App & updates** and install updates with one click instead.
 
 Your journal is never replaced, not by updates and not by running the installer again.
 
 ### Uninstall
 
-- **Windows:** Settings → Apps → **RL Journal** → Uninstall. Your journal stays in `%APPDATA%RL Journal`; delete that folder too if you want it gone.
-- **Linux:** delete the AppImage, plus `~/.local/share/applications/rl-journal.desktop` and `~/.local/share/icons/hicolor/512x512/apps/rl-journal.png` (the app-menu entry). If you turned on *Start when I log in*, also delete `~/.config/autostart/rl-journal.desktop`. Your journal is in `~/.config/RL Journal`.
+- **Windows:** Settings → Apps → **RL Journal NewPath** → Uninstall. Your journal stays in `%APPDATA%RL Journal NewPath`; delete that folder too if you want it gone.
+- **Linux:** delete the AppImage, plus `~/.local/share/applications/rl-journal.desktop` and `~/.local/share/icons/hicolor/512x512/apps/rl-journal.png` (the app-menu entry). If you turned on *Start when I log in*, also delete `~/.config/autostart/rl-journal.desktop`. Your journal is in `~/.config/RL Journal NewPath`.
 
 ## Features
 
@@ -77,10 +77,10 @@ Your journal is never replaced, not by updates and not by running the installer 
 - While Rocket League is running, a small **overlay at the top of the screen** shows the time left and what it's for, with a pause button that doesn't take focus away from the game.
 - Press **Ctrl + Alt + P** to pause or resume and **Ctrl + Alt + O** to stop and log, also while you're in game (the game keeps the mouse to itself, so shortcuts are the surest way). Set any key or combination you like in Settings (click and press the keys), or turn them off.
 - The overlay works with Rocket League in **Borderless** or **Windowed** mode. In exclusive Fullscreen, Windows draws the game over every other window, so switch to Borderless (Settings → Video → Display mode) to see it. Drawing inside a fullscreen game would mean hooking into the game process, which anti-cheat doesn't allow. You can turn the overlay off or move it in **Settings → Timer & overlay**.
-- **Linux:** Wayland doesn't let apps keep a window on top of others, so on a Wayland desktop (KDE, GNOME, …) RL Journal runs through XWayland, like Rocket League under Proton does. There the overlay isn't handled by the window manager and stays above the game, in Borderless and Fullscreen. To keep RL Journal on native Wayland instead (no overlay over the game), start it with `RLJ_WAYLAND=1`.
+- **Linux:** Wayland doesn't let apps keep a window on top of others, so on a Wayland desktop (KDE, GNOME, …) RL Journal NewPath runs through XWayland, like Rocket League under Proton does. There the overlay isn't handled by the window manager and stays above the game, in Borderless and Fullscreen. To keep RL Journal NewPath on native Wayland instead (no overlay over the game), start it with `RLJ_WAYLAND=1`.
 
 ### Automatic game logging
-RL Journal uses Rocket League's official [Stats API](https://www.rocketleague.com/developer/stats-api) to log your games for you while the app is running, even when it's minimized to the tray.
+RL Journal NewPath uses Rocket League's official [Stats API](https://www.rocketleague.com/developer/stats-api) to log your games for you while the app is running, even when it's minimized to the tray.
 
 - Every online match you finish is added to the current day: **ranked or casual**, the **mode**, **win or loss**, the score and your goals, assists, saves and shots.
 - **Honor Duels** are logged separately, with their own wins and losses. Duels you only watch (two others in your lobby) are not logged.
@@ -103,14 +103,14 @@ RL Journal uses Rocket League's official [Stats API](https://www.rocketleague.co
 - Two looks: **Aurora** (new in 1.7, the default: glass panels, glowing accents and bolder type) and **Classic** (the original look). Switch in **Settings → Appearance**, where you can also choose to show long times in days (1d 4h 20m) or only in hours and minutes (28h 20m).
 - Settings work like a game's settings menu: tabs across the top (Appearance, Sections & activities, Games & logging, Timer & overlay, App & updates, Your data); the left and right arrow keys switch between them.
 - **Your own colors:** start from a set (*Purple haze*, *Toxic*, *Champion gold*, *Ice*, *Crimson*, *Mono*…) or pick the accent, second accent, background, cards, text, wins and losses yourself. They work with both looks.
-- **Any picture as the app icon:** the window, the taskbar, the tray and your RL Journal shortcuts (Windows) or the app-menu entry (Linux) use it. Choose whether it fills the square and has rounded corners; *Default icon* brings the RL Journal icon back.
+- **Any picture as the app icon:** the window, the taskbar, the tray and your RL Journal NewPath shortcuts (Windows) or the app-menu entry (Linux) use it. Choose whether it fills the square and has rounded corners; *Default icon* brings the RL Journal NewPath icon back.
 
 ![Appearance](docs/screenshots/appearance.png)
 
 ### Your data
 - Everything is stored locally on your computer. There's no account and no cloud.
-  - Windows: `%APPDATA%\RL Journal\journal.json`
-  - Linux: `~/.config/RL Journal/journal.json`
+  - Windows: `%APPDATA%\RL Journal NewPath\journal.json`
+  - Linux: `~/.config/RL Journal NewPath/journal.json`
 - A daily backup is kept for 14 days, and you can export and import backups in Settings.
 
 ## Build from source
@@ -170,7 +170,7 @@ This program will not transfer any information to other networked systems unless
 
 ## Credits
 
-The idea for RL Journal came from **Ascènd.** — see **About** in the app for the full (completely unbiased) story.
+The idea for RL Journal NewPath came from **Ascènd.** — see **About** in the app for the full (completely unbiased) story.
 
 Fonts: [Inter](https://github.com/rsms/inter) and [Outfit](https://github.com/Outfitio/Outfit-Fonts), both under the SIL Open Font License 1.1 (see `assets/fonts`). Icons: [Lucide](https://lucide.dev).
 
@@ -180,4 +180,4 @@ Fonts: [Inter](https://github.com/rsms/inter) and [Outfit](https://github.com/Ou
 
 ---
 
-RL Journal is a fan-made project. It is not affiliated with or endorsed by Psyonix or Epic Games. Rocket League is a trademark of Psyonix.
+RL Journal NewPath is a fan-made project. It is not affiliated with or endorsed by Psyonix or Epic Games. Rocket League is a trademark of Psyonix.

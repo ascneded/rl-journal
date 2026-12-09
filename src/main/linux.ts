@@ -55,7 +55,7 @@ export function onWayland(env = process.env) {
 /**
  * Wayland doesn't let an app keep a window above other windows (Electron: alwaysOnTop "not supported on
  * Wayland"), so the timer overlay never showed over the game. Rocket League runs through Proton on XWayland
- * anyway, so on a Wayland desktop RL Journal starts itself again under XWayland (--ozone-platform=x11),
+ * anyway, so on a Wayland desktop RL Journal NewPath starts itself again under XWayland (--ozone-platform=x11),
  * where the overlay (focusable: false = left alone by the window manager) stays on top of the game, in
  * fullscreen too. Call before taking the single-instance lock; true = a new instance was started, so quit.
  * RLJ_WAYLAND=1 (or passing --ozone-platform yourself) keeps the native Wayland window.
@@ -84,13 +84,13 @@ function desktopEntry(args: string, extra = '') {
   return [
     '[Desktop Entry]',
     'Type=Application',
-    'Name=RL Journal',
+    'Name=RL Journal NewPath',
     'Comment=Rocket League training and games journal',
     `Exec=${quoteExec(launchTarget())}${args}`,
     'Icon=rl-journal',
     'Terminal=false',
     'Categories=Game;Utility;',
-    'StartupWMClass=RL Journal',
+    'StartupWMClass=RL Journal NewPath',
     extra,
   ]
     .filter(Boolean)
@@ -105,7 +105,7 @@ async function writeIfChanged(file: string, text: string) {
 }
 
 /**
- * When started from an AppImage, add RL Journal to the app menu (and keep the path current,
+ * When started from an AppImage, add RL Journal NewPath to the app menu (and keep the path current,
  * since updates and moving the file change it). Runs on every start; cheap when nothing changed.
  */
 export async function integrateAppImage(iconFile: string | undefined) {

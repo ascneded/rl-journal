@@ -139,7 +139,7 @@ describe('text export', () => {
   it('writes the whole season with the totals at the end, Windows line endings', () => {
     const { data, season } = setup();
     const text = seasonText(data, season, '2026-12-01');
-    expect(text.split('\r\n')[0]).toBe('RL Journal - Season 21 · Road to Champ');
+    expect(text.split('\r\n')[0]).toBe('RL Journal NewPath - Season 21 · Road to Champ');
     expect(text).not.toMatch(/[^\r]\n/);
     expect(text.match(/^day \d+\r$/gm)).toHaveLength(10);
     expect(text).toContain('Season 21 · Road to Champ (end of season)');
@@ -155,11 +155,11 @@ describe('text export', () => {
     const { data, season } = setup();
     createSeason(data, 22, '2026-10-11', 5);
     createSeason(data, 22, '2026-10-16', 5);
-    expect(seasonFileName(season)).toBe('RL Journal - Season 21 - Road to Champ.txt');
+    expect(seasonFileName(season)).toBe('RL Journal NewPath - Season 21 - Road to Champ.txt');
     expect(allSeasonTexts(data, '2026-10-20').map((f) => f.name)).toEqual([
-      'RL Journal - Season 21 - Road to Champ.txt',
-      'RL Journal - Season 22.txt',
-      'RL Journal - Season 22 (2).txt',
+      'RL Journal NewPath - Season 21 - Road to Champ.txt',
+      'RL Journal NewPath - Season 22.txt',
+      'RL Journal NewPath - Season 22 (2).txt',
     ]);
     // A season still going only lists the days up to today.
     const live = allSeasonTexts(data, '2026-10-12')[1].content;

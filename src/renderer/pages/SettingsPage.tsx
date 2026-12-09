@@ -485,7 +485,7 @@ function UpdatesCard({ version }: { version: string }) {
     <div className="card">
       <div className="update-row">
         <div>
-          <div style={{ fontWeight: 600 }}>RL Journal {version}</div>
+          <div style={{ fontWeight: 600 }}>RL Journal NewPath {version}</div>
           <div className="muted small" style={{ marginTop: 2 }}>
             {status}
           </div>
@@ -631,7 +631,7 @@ export function SettingsPage() {
     if (!raw) return;
     const parsed = normalizeData(raw);
     if (!Array.isArray((raw as any).seasons)) {
-      toast({ kind: 'error', title: 'Not an RL Journal backup' });
+      toast({ kind: 'error', title: 'Not an RL Journal NewPath backup' });
       return;
     }
     const ok = await confirmDialog({
@@ -894,7 +894,7 @@ export function SettingsPage() {
       </div>
 
       <div className="muted tiny" style={{ marginTop: 24, textAlign: 'center' }}>
-        RL Journal {version} · Not affiliated with Psyonix or Epic Games.
+        RL Journal NewPath {version} · Not affiliated with Psyonix or Epic Games.
       </div>
     </div>
   );

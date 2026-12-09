@@ -15,10 +15,10 @@ const minutes = (m: number) => `${fmtNum(Math.round(m * 100) / 100, 2)} min`;
 const wl = (w: number, l: number) => `${w}W ${l}L`;
 const date = (iso: string) => formatDate(iso, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
-/** File name for a season's text export ("RL Journal - Season 21.txt"). */
+/** File name for a season's text export ("RL Journal NewPath - Season 21.txt"). */
 export function seasonFileName(season: Season) {
   const name = season.name?.trim() ? ` - ${season.name.trim()}` : '';
-  return `RL Journal - Season ${season.number}${name}.txt`.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '');
+  return `RL Journal NewPath - Season ${season.number}${name}.txt`.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '');
 }
 
 function results(e: Entry, show: boolean, counts: boolean) {
@@ -158,7 +158,7 @@ export function seasonText(data: AppData, season: Season, today = todayISO()): s
   const days = season.days.filter((d) => d.date <= last || d.entries.length || d.note?.trim());
   const first = season.days[0]?.date ?? season.startDate;
   const out = [
-    `RL Journal - ${seasonLabel(season)}`,
+    `RL Journal NewPath - ${seasonLabel(season)}`,
     `${date(first)} - ${date(season.days[season.days.length - 1]?.date ?? first)} (${season.days.length} days${season.status === 'closed' ? ', completed' : ''})`,
     `Exported ${date(today)}`,
     '',

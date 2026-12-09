@@ -158,7 +158,7 @@ export async function setupStatsApi(installDir?: string): Promise<StatsApiSetupR
       path: file,
       message: denied
         ? process.platform === 'win32'
-          ? 'Windows blocked writing to the game folder. Run RL Journal as administrator once and try again, or edit the file manually.'
+          ? 'Windows blocked writing to the game folder. Run RL Journal NewPath as administrator once and try again, or edit the file manually.'
           : 'No permission to write to the game folder. Edit the file manually (see below).'
         : `Could not write the file: ${err?.message ?? err}`,
     };

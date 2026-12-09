@@ -267,7 +267,7 @@ function startUpdates() {
     if (u.state === 'available' && announced !== u.version) {
       announced = u.version;
       toast({ kind: 'info', title: `Update ${u.version} available`, body: 'Open Settings to install it with one click.', view: { name: 'settings', tab: 'app' } });
-      if (data.settings.systemNotifications) window.rlj.notify({ title: 'RL Journal update available', body: `Version ${u.version} is ready to install.` });
+      if (data.settings.systemNotifications) window.rlj.notify({ title: 'RL Journal NewPath update available', body: `Version ${u.version} is ready to install.` });
     }
   });
   // Save right away before the updater restarts the app.
@@ -282,8 +282,8 @@ function startUpdates() {
       d.settings.lastRunVersion = version;
     });
     if (prev && prev !== version) {
-      toast({ kind: 'success', title: `Updated to version ${version}`, body: 'RL Journal installed the latest update. Your journal was kept.' });
-      if (data.settings.systemNotifications) window.rlj.notify({ title: 'RL Journal updated', body: `Now on version ${version}.` });
+      toast({ kind: 'success', title: `Updated to version ${version}`, body: 'RL Journal NewPath installed the latest update. Your journal was kept.' });
+      if (data.settings.systemNotifications) window.rlj.notify({ title: 'RL Journal NewPath updated', body: `Now on version ${version}.` });
     }
   });
 }

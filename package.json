@@ -1,7 +1,7 @@
 {
   "name": "rl-journal",
-  "productName": "RL Journal",
-  "version": "1.10.3",
+  "productName": "RL Journal NewPath",
+  "version": "1.11.0",
   "description": "Rocket League training & games journal with season tracking, statistics and automatic game logging.",
   "author": "RL Journal",
   "license": "MIT",
@@ -30,7 +30,7 @@
   },
   "build": {
     "appId": "com.rljournal.app",
-    "productName": "RL Journal",
+    "productName": "RL Journal NewPath",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -43,6 +43,7 @@
       "LICENSE"
     ],
     "win": {
+      "executableName": "RL Journal",
       "target": [
         "nsis"
       ],
@@ -52,7 +53,7 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "RL Journal",
+      "shortcutName": "RL Journal NewPath",
       "artifactName": "RL-Journal-Setup-${version}.${ext}",
       "deleteAppDataOnUninstall": false
     },
@@ -76,8 +77,8 @@
       "artifactName": "RL-Journal-x86_64.${ext}",
       "desktop": {
         "entry": {
-          "Name": "RL Journal",
-          "StartupWMClass": "RL Journal"
+          "Name": "RL Journal NewPath",
+          "StartupWMClass": "RL Journal NewPath"
         }
       }
     },

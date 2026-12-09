@@ -12,7 +12,7 @@ echo "first instance exited with $?"
 
 id=""
 for _ in $(seq 1 60); do
-  id=$(xwininfo -root -tree 2>/dev/null | grep '"RL Journal timer"' | awk '{print $1}' | head -n 1)
+  id=$(xwininfo -root -tree 2>/dev/null | grep '"RL Journal NewPath timer"' | awk '{print $1}' | head -n 1)
   if [ -n "$id" ] && xwininfo -id "$id" | grep -q 'Map State: IsViewable'; then break; fi
   id=""
   sleep 1

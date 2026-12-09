@@ -30,6 +30,8 @@ let lastQuiet: boolean | null = null;
 
 // Lets tests and dev runs use a separate profile instead of the real journal.
 if (process.env.RLJ_USER_DATA) app.setPath('userData', process.env.RLJ_USER_DATA);
+// The app was renamed to RL Journal NewPath; keep the journal in the original 'RL Journal' folder.
+else app.setPath('userData', path.join(app.getPath('appData'), 'RL Journal'));
 
 if (isWin) app.setAppUserModelId('com.rljournal.app');
 // Native Wayland (RLJ_WAYLAND=1): global shortcuts go through the desktop's shortcut portal. Under XWayland
@@ -220,7 +222,7 @@ function createWindow(startMode: StartMode = 'show') {
     minHeight: 680,
     show: false,
     backgroundColor: '#070b16',
-    title: 'RL Journal',
+    title: 'RL Journal NewPath',
     icon,
     // Windows gets the custom dark title bar; Linux keeps the desktop's own window frame.
     ...(isWin ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#070b16', symbolColor: '#9fb0d0', height: 40 } } : { autoHideMenuBar: true }),
@@ -273,10 +275,10 @@ const traySize = isWin ? 16 : 24;
 
 function createTray() {
   tray = new Tray(iconImage(traySize));
-  tray.setToolTip('RL Journal');
+  tray.setToolTip('RL Journal NewPath');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Open RL Journal', click: showWindow },
+      { label: 'Open RL Journal NewPath', click: showWindow },
       { type: 'separator' },
       {
         label: 'Quit',
@@ -298,7 +300,7 @@ function registerIpc() {
 
   ipcMain.handle('data:export', async (_e, json: string) => {
     const res = await dialog.showSaveDialog(win!, {
-      title: 'Export RL Journal backup',
+      title: 'Export RL Journal NewPath backup',
       defaultPath: `rl-journal-backup-${new Date().toISOString().slice(0, 10)}.json`,
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
@@ -311,7 +313,7 @@ function registerIpc() {
   ipcMain.handle('export:texts', async (_e, files: { name: string; content: string }[]) => {
     if (!Array.isArray(files) || !files.length) return null;
     const clean = (n: unknown) => {
-      const base = String(n ?? '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim().slice(0, 120) || 'RL Journal';
+      const base = String(n ?? '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim().slice(0, 120) || 'RL Journal NewPath';
       return /\.txt$/i.test(base) ? base : `${base}.txt`;
     };
     const docs = app.getPath('documents');
@@ -340,7 +342,7 @@ function registerIpc() {
 
   ipcMain.handle('data:import', async () => {
     const res = await dialog.showOpenDialog(win!, {
-      title: 'Import RL Journal backup',
+      title: 'Import RL Journal NewPath backup',
       filters: [{ name: 'JSON', extensions: ['json'] }],
       properties: ['openFile'],
     });

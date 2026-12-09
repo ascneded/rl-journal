@@ -1,6 +1,6 @@
 // Small always-on-top timer overlay shown over Rocket League while a timer runs.
 // Shown only when: the overlay is enabled, a timer exists, Rocket League is running and the
-// RL Journal window itself is not the active window. It never takes focus away from the game.
+// RL Journal NewPath window itself is not the active window. It never takes focus away from the game.
 import { BrowserWindow, screen } from 'electron';
 import { execFile } from 'node:child_process';
 import type { OverlayPosition } from '../shared/model';
@@ -68,7 +68,7 @@ export class OverlayManager {
     const focused = this.hooks.mainWindowFocused();
     const show = wanted && game && !focused;
     // One main.log line per change, to see why the overlay did or didn't show.
-    const state = !wanted ? (this.enabled ? 'no timer' : 'turned off') : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal is focused';
+    const state = !wanted ? (this.enabled ? 'no timer' : 'turned off') : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal NewPath is focused';
     if (state !== this.lastState) {
       if (this.lastState || state !== 'no timer') log('overlay', state);
       this.lastState = state;
@@ -122,7 +122,7 @@ export class OverlayManager {
       focusable: false,
       alwaysOnTop: true,
       hasShadow: false,
-      title: 'RL Journal timer',
+      title: 'RL Journal NewPath timer',
       icon: this.hooks.icon,
       backgroundColor: '#00000000',
       webPreferences: { preload: this.hooks.preload, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },

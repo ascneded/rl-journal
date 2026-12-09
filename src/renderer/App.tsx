@@ -42,7 +42,7 @@ function Sidebar() {
       <div className="brand">
         <img className="brand-img" src={appIcon ?? logo} alt="" draggable={false} />
         <div className="brand-name">
-          RL Journal
+          RL Journal NewPath
           <small>TRAIN · PLAY · TRACK</small>
         </div>
       </div>

@@ -18,7 +18,7 @@ const FACTS = [
 ];
 
 const ACHIEVEMENTS = [
-  { icon: Lightbulb, title: 'Visionary', desc: 'Came up with RL Journal. Yes, the app you are using right now.' },
+  { icon: Lightbulb, title: 'Visionary', desc: 'Came up with RL Journal NewPath. Yes, the app you are using right now.' },
   { icon: Brain, title: 'Big Brain Energy', desc: 'Thought about tracking training before tracking training was cool.' },
   { icon: Rocket, title: 'Supersonic Idea', desc: 'Went from "what if" to a real app faster than a boost pad respawns.' },
   { icon: Target, title: 'Calculated.', desc: 'Every idea he has. Every single one.' },
@@ -39,7 +39,7 @@ export function AboutPage() {
         <img className="about-logo" src={appIcon ?? logo} alt="" draggable={false} />
         <div>
           <div className="about-kicker">About</div>
-          <h1 className="about-title">RL Journal</h1>
+          <h1 className="about-title">RL Journal NewPath</h1>
           <div className="muted">
             Train · Play · Track{version ? <> · version {version}</> : null}
           </div>
@@ -131,14 +131,14 @@ export function AboutPage() {
       </div>
       <div className="card about-app">
         <p>
-          RL Journal keeps your Rocket League seasons, training and games in one place. Your journal stays on this computer: the app only talks to
+          RL Journal NewPath keeps your Rocket League seasons, training and games in one place. Your journal stays on this computer: the app only talks to
           Rocket League's own Stats API on this PC and, if update checks are on, to GitHub for new versions.
         </p>
         <p className="muted small">
           Open source under the MIT license. Fonts: Inter and Outfit (SIL Open Font License). Not affiliated with Psyonix or Epic Games.
         </p>
         <button className="btn" onClick={() => window.rlj.openExternal('https://github.com/ascneded/rl-journal')}>
-          <ExternalLink size={15} /> RL Journal on GitHub
+          <ExternalLink size={15} /> RL Journal NewPath on GitHub
         </button>
       </div>
     </div>

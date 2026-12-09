@@ -106,5 +106,5 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" out/* --clobber
           else
-            gh release create "$TAG" out/* --title "RL Journal $VERSION" --notes-file notes.md --latest
+            gh release create "$TAG" out/* --title "RL Journal NewPath $VERSION" --notes-file notes.md --latest
           fi

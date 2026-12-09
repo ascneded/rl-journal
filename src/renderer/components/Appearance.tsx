@@ -144,7 +144,7 @@ function IconPickerModal({ image, onClose }: { image: HTMLImageElement; onClose:
       const url = await window.rlj.iconSet(preview);
       if (!url) throw new Error('not saved');
       useStore.setState({ appIcon: url });
-      toast({ kind: 'success', title: 'App icon changed', body: 'Used for the window, the taskbar, the tray and your RL Journal shortcuts.' });
+      toast({ kind: 'success', title: 'App icon changed', body: 'Used for the window, the taskbar, the tray and your RL Journal NewPath shortcuts.' });
       onClose();
     } catch {
       toast({ kind: 'error', title: "Couldn't change the icon", body: 'Try another picture.' });
@@ -222,7 +222,7 @@ function AppIconCard() {
   const reset = async () => {
     await window.rlj.iconReset();
     useStore.setState({ appIcon: null });
-    toast({ kind: 'success', title: 'Back to the RL Journal icon' });
+    toast({ kind: 'success', title: 'Back to the RL Journal NewPath icon' });
   };
   return (
     <div className="card">
@@ -231,7 +231,7 @@ function AppIconCard() {
         <div style={{ flex: 1, minWidth: 220 }}>
           <div style={{ fontWeight: 600 }}>App icon</div>
           <div className="muted small" style={{ marginTop: 2 }}>
-            Use any picture as RL Journal's icon: the window, {isWin ? 'the taskbar, the tray and your RL Journal shortcuts' : 'the tray and the app menu entry'}.
+            Use any picture as RL Journal NewPath's icon: the window, {isWin ? 'the taskbar, the tray and your RL Journal NewPath shortcuts' : 'the tray and the app menu entry'}.
             {isWin ? ' Windows can take a moment to show it on shortcuts.' : ''}
           </div>
         </div>
