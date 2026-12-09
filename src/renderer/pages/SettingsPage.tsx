@@ -803,6 +803,24 @@ export function SettingsPage() {
                   />
                 </div>
               )}
+              {settings.timerOverlay && (
+                <div className="row between" style={{ padding: '10px 0' }}>
+                  <div>
+                    <div style={{ fontWeight: 500 }}>Overlay size</div>
+                    <div className="muted small">How big the timer is on top of the game.</div>
+                  </div>
+                  <Segmented
+                    value={settings.overlaySize}
+                    onChange={(v) => set('overlaySize', v)}
+                    options={[
+                      { value: 'small', label: 'Small' },
+                      { value: 'medium', label: 'Medium' },
+                      { value: 'large', label: 'Large' },
+                      { value: 'xlarge', label: 'Extra large' },
+                    ]}
+                  />
+                </div>
+              )}
               <div className="row between" style={{ padding: '10px 0', alignItems: 'flex-start' }}>
                 <div style={{ paddingRight: 16 }}>
                   <div style={{ fontWeight: 500 }}>Pause / resume shortcut</div>

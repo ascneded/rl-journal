@@ -100,6 +100,11 @@ window.rlj.onOverlayHint((hint) => {
   $('hint').classList.toggle('hidden', !hint);
 });
 
+// Bigger or smaller overlay (Settings → Timer): the window is resized and the page zooms to match.
+window.rlj.onOverlayScale((scale) => {
+  if (typeof scale === 'number' && scale > 0) document.documentElement.style.setProperty('zoom', String(scale));
+});
+
 window.rlj.onTimerState((t) => {
   timer = t;
   render();

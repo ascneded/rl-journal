@@ -1,6 +1,7 @@
 // Pure operations on the journal data (no React). Mutating helpers take a draft copy.
 import {
   DATA_VERSION,
+  OVERLAY_SCALE,
   type Activity,
   type AppData,
   type Day,
@@ -42,6 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
   updateChecks: true,
   timerOverlay: true,
   overlayPosition: 'top-center',
+  overlaySize: 'medium',
   timerHotkey: 'Control+Alt+P',
   timerFinishHotkey: 'Control+Alt+O',
   timerSound: true,
@@ -157,6 +159,7 @@ export function normalizeData(raw: any): AppData {
   if (!MATCH_SORTS.has(data.settings.dayMatchesSort)) data.settings.dayMatchesSort = DEFAULT_SETTINGS.dayMatchesSort;
   if (!ENTRY_SORTS.has(data.settings.dayGamesSort)) data.settings.dayGamesSort = DEFAULT_SETTINGS.dayGamesSort;
   if (data.settings.timeFormat !== 'hours') data.settings.timeFormat = 'days';
+  if (!Object.prototype.hasOwnProperty.call(OVERLAY_SCALE, data.settings.overlaySize)) data.settings.overlaySize = 'medium';
   const colors = data.settings.customColors;
   if (colors && typeof colors === 'object') {
     const clean = Object.fromEntries(Object.entries(colors).filter(([k, v]) => COLOR_KEYS.has(k) && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)));

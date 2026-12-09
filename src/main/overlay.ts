@@ -3,7 +3,7 @@
 // RL Journal NewPath window itself is not the active window. It never takes focus away from the game.
 import { BrowserWindow, screen } from 'electron';
 import { execFile } from 'node:child_process';
-import type { OverlayPosition } from '../shared/model';
+import { overlayScale, type OverlayPosition, type OverlaySize } from '../shared/model';
 import type { TimerState } from '../shared/timer';
 import { log } from './log';
 
@@ -39,17 +39,21 @@ export class OverlayManager {
   private win: BrowserWindow | null = null;
   private enabled = true;
   private position: OverlayPosition = 'top-center';
+  private size: OverlaySize = 'medium';
   private rlRunning = false;
   private poll: NodeJS.Timeout | null = null;
   private lastState = '';
 
   constructor(private hooks: OverlayHooks) {}
 
-  configure(enabled: boolean, position: OverlayPosition) {
-    const moved = position !== this.position;
+  configure(enabled: boolean, position: OverlayPosition, size: OverlaySize = 'medium') {
+    const resized = size !== this.size;
+    const moved = position !== this.position || resized;
     this.enabled = enabled;
     this.position = position;
-    if (moved && this.win) this.place();
+    this.size = size;
+    if (resized) this.sendScale();
+    if (moved && this.win && !this.win.isDestroyed()) this.place();
     this.update();
   }
 
@@ -108,8 +112,8 @@ export class OverlayManager {
   private ensure() {
     if (this.win && !this.win.isDestroyed()) return this.win;
     const win = new BrowserWindow({
-      width: WIDTH,
-      height: HEIGHT,
+      width: this.width(),
+      height: this.height(),
       show: false,
       frame: false,
       transparent: true,
@@ -134,6 +138,7 @@ export class OverlayManager {
     win.webContents.once('did-finish-load', () => {
       win.webContents.send('timer:state', this.hooks.getTimer());
       win.webContents.send('overlay:hint', this.hooks.hint());
+      this.sendScale();
     });
     win.on('closed', () => {
       if (this.win === win) this.win = null;
@@ -143,13 +148,32 @@ export class OverlayManager {
     return win;
   }
 
+  private width() {
+    return Math.round(WIDTH * overlayScale(this.size));
+  }
+
+  private height() {
+    return Math.round(HEIGHT * overlayScale(this.size));
+  }
+
+  /** The overlay page zooms itself to fill the (bigger or smaller) window. */
+  private sendScale() {
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('overlay:scale', overlayScale(this.size));
+  }
+
   private place() {
-    if (!this.win) return;
+    if (!this.win || this.win.isDestroyed()) return;
+    const w = this.width();
+    const h = this.height();
     // Rocket League normally runs on the main display.
     const { bounds } = screen.getPrimaryDisplay();
-    const x =
-      this.position === 'top-left' ? bounds.x + 16 : this.position === 'top-right' ? bounds.x + bounds.width - WIDTH - 16 : bounds.x + Math.round((bounds.width - WIDTH) / 2);
-    this.win.setBounds({ x, y: bounds.y + 10, width: WIDTH, height: HEIGHT });
+    const x = this.position === 'top-left' ? bounds.x + 16 : this.position === 'top-right' ? bounds.x + bounds.width - w - 16 : bounds.x + Math.round((bounds.width - w) / 2);
+    const [cw, ch] = this.win.getSize();
+    // Some systems ignore a new size on a window that can't be resized, so allow it for a moment.
+    const resize = cw !== w || ch !== h;
+    if (resize) this.win.setResizable(true);
+    this.win.setBounds({ x, y: bounds.y + 10, width: w, height: h });
+    if (resize) this.win.setResizable(false);
   }
 
   destroy() {

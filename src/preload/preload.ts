@@ -52,6 +52,7 @@ const api = {
   onTimerState: on('timer:state'),
   onTimerComplete: on('timer:complete'),
   onOverlayHint: on('overlay:hint'),
+  onOverlayScale: on('overlay:scale'),
 };
 
 contextBridge.exposeInMainWorld('rlj', api);

@@ -47,6 +47,7 @@ declare global {
       onTimerState(cb: (t: TimerState | null) => void): () => void;
       onTimerComplete(cb: (c: TimerCompletion) => void): () => void;
       onOverlayHint(cb: (hint: string) => void): () => void;
+      onOverlayScale(cb: (scale: number) => void): () => void;
       overlayPress(action: TimerAction): Promise<TimerState | null>;
       hotkeyCheck(accel: string): Promise<'ok' | 'taken' | 'invalid'>;
       hotkeySuspend(on: boolean): Promise<void>;

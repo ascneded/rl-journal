@@ -405,7 +405,7 @@ function registerIpc() {
     timerHotkey = typeof s.timerHotkey === 'string' ? s.timerHotkey : 'Control+Alt+P';
     finishHotkey = typeof s.timerFinishHotkey === 'string' ? s.timerFinishHotkey : 'Control+Alt+O';
     syncHotkey();
-    overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center');
+    overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center', s.overlaySize ?? 'medium');
     if (!app.isPackaged) return;
     if (isWin) app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] });
     else void setLinuxAutostart(!!s.startWithWindows);

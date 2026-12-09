@@ -246,6 +246,8 @@ export interface Settings {
   /** Show the small timer overlay on top of Rocket League while a timer runs. */
   timerOverlay: boolean;
   overlayPosition: OverlayPosition;
+  /** How big the in-game timer overlay is (1.12). */
+  overlaySize: OverlaySize;
   /** Global shortcut that pauses / resumes the timer, also while in game ('' = off). Electron accelerator. */
   timerHotkey: string;
   /** Global shortcut that stops the timer / stopwatch and logs the time so far ('' = off). */
@@ -307,6 +309,13 @@ export interface RlSeasonInfo {
 
 export type OverlayPosition = 'top-left' | 'top-center' | 'top-right';
 
+/** Sizes of the in-game timer overlay and how much each one scales it. */
+export type OverlaySize = 'small' | 'medium' | 'large' | 'xlarge';
+export const OVERLAY_SCALE: Record<OverlaySize, number> = { small: 0.8, medium: 1, large: 1.3, xlarge: 1.6 };
+export function overlayScale(size: unknown): number {
+  return typeof size === 'string' && Object.prototype.hasOwnProperty.call(OVERLAY_SCALE, size) ? OVERLAY_SCALE[size as OverlaySize] : 1;
+}
+
 /** Settings the main process needs (sent whenever they change). */
 export interface MainSettings {
   closeToTray: boolean;
@@ -315,6 +324,7 @@ export interface MainSettings {
   updateChecks: boolean;
   timerOverlay: boolean;
   overlayPosition: OverlayPosition;
+  overlaySize?: OverlaySize;
   timerHotkey: string;
   timerFinishHotkey: string;
 }
