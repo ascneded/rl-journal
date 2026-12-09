@@ -85,7 +85,7 @@ export class TimerService {
     return this.timer;
   }
 
-  control(action: TimerAction, source: TimerSource = 'app') {
+  control(action: TimerAction, source: TimerSource = 'app'): TimerState | null {
     const t = this.timer;
     if (!t) {
       log('timer command without a timer', { action, source });
