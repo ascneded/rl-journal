@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ListChecks, Pause, Play, Plus, Square, Timer, Watch, X } from 'lucide-react';
 import { useStore } from '../store';
-import { ADD_TIME_ACTIONS, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, type TimerState } from '../../shared/timer';
+import { ADD_TIME_MAX_MINUTES, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, parseAddMinutes, type TimerState } from '../../shared/timer';
 import { fmtMinutes } from '../lib/format';
 import { confirmDialog } from './ui';
 
@@ -329,15 +329,40 @@ export function RunningTimerCard() {
   );
 }
 
-/** More time for a countdown: on a finished one it starts again for the extra minutes. */
+/** More time for a countdown: type how many minutes. On a finished one it starts again for the extra minutes. */
 export function AddTimeButtons() {
+  const [text, setText] = useState('5');
+  const minutes = parseAddMinutes(text);
+  const add = () => {
+    if (minutes === null) {
+      useStore.getState().toast({ kind: 'info', title: 'Type the minutes to add', body: `A number above 0, up to ${ADD_TIME_MAX_MINUTES} (for example 3, 2.5 or 1:30).` });
+      return;
+    }
+    void window.rlj.timerAdd(minutes);
+  };
   return (
-    <>
-      {(['add1', 'add5', 'add10'] as const).map((a) => (
-        <button key={a} className="btn small" onClick={() => window.rlj.timerControl(a)} title={`Add ${ADD_TIME_ACTIONS[a]} more minute${ADD_TIME_ACTIONS[a] > 1 ? 's' : ''}`}>
-          <Plus size={14} /> {ADD_TIME_ACTIONS[a]} min
-        </button>
-      ))}
-    </>
+    <form
+      className="row add-time"
+      style={{ gap: 6, alignItems: 'center' }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        add();
+      }}
+    >
+      <input
+        className="input small"
+        style={{ width: 64 }}
+        inputMode="decimal"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        aria-label="Minutes to add"
+        title="Minutes to add (for example 3, 2.5 or 1:30)"
+      />
+      <span className="small muted">min</span>
+      <button type="submit" className="btn small" disabled={minutes === null} title={minutes === null ? 'Type the minutes to add' : `Add ${+minutes.toFixed(2)} more min`}>
+        <Plus size={14} /> Add time
+      </button>
+    </form>
   );
 }

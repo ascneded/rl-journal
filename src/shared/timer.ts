@@ -135,6 +135,22 @@ export function isAddTime(action: unknown): action is AddTimeAction {
   return typeof action === 'string' && Object.prototype.hasOwnProperty.call(ADD_TIME_ACTIONS, action);
 }
 
+/** Most minutes that can be added at once (typed in by the user). */
+export const ADD_TIME_MAX_MINUTES = 600;
+
+/** Minutes typed in for "add time": a number above 0, up to 600; "1:30" means 1½ min. null if it isn't valid. */
+export function parseAddMinutes(input: unknown): number | null {
+  let n: number;
+  if (typeof input === 'number') n = input;
+  else if (typeof input === 'string') {
+    const s = input.trim().replace(',', '.');
+    const clock = /^(\d+):([0-5]?\d)$/.exec(s);
+    n = clock ? Number(clock[1]) + Number(clock[2]) / 60 : /^\d*\.?\d+$/.test(s) ? Number(s) : NaN;
+  } else return null;
+  if (!Number.isFinite(n) || n <= 0 || n > ADD_TIME_MAX_MINUTES) return null;
+  return n;
+}
+
 /**
  * Give a countdown more time. A finished one starts running again for the extra minutes (it then
  * logs its full new length); a running, paused or ready one just gets longer.

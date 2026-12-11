@@ -455,6 +455,7 @@ function registerIpc() {
   ipcMain.handle('timer:get', () => timer.get());
   ipcMain.handle('timer:start', (_e, t) => timer.start(t));
   ipcMain.handle('timer:control', (_e, action: TimerAction) => timerCommand(action, 'app'));
+  ipcMain.handle('timer:add', (_e, minutes: unknown) => timer.addMinutes(minutes, 'app'));
   ipcMain.handle('overlay:press', (_e, action: TimerAction) => timerCommand(action, 'overlay'));
   ipcMain.handle('hotkey:check', (_e, accel: string) => checkHotkey(typeof accel === 'string' ? accel : ''));
   ipcMain.handle('hotkey:suspend', (_e, on: boolean) => {

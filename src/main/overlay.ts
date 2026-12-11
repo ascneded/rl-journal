@@ -54,15 +54,16 @@ export class OverlayManager {
     this.enabled = enabled;
     this.position = position;
     this.size = size;
-    if (resized) this.sendScale();
-    if (moved && this.win && !this.win.isDestroyed()) this.place();
+    if (resized && size > 0) this.sendScale();
+    if (moved && size > 0 && this.win && !this.win.isDestroyed()) this.place();
     this.update();
   }
 
   /** Re-evaluate whether the overlay should be visible. Call on any relevant change. */
   update() {
     const timer = this.hooks.getTimer();
-    const wanted = this.enabled && !!timer;
+    // 0% size: nothing to show.
+    const wanted = this.enabled && this.size > 0 && !!timer;
     if (wanted && !this.poll) {
       void this.checkGame();
       this.poll = setInterval(() => void this.checkGame(), 4000);
@@ -74,7 +75,7 @@ export class OverlayManager {
     const focused = this.hooks.mainWindowFocused();
     const show = wanted && game && !focused;
     // One main.log line per change, to see why the overlay did or didn't show.
-    const state = !wanted ? (this.enabled ? 'no timer' : 'turned off') : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal NewPath is focused';
+    const state = !wanted ? (!this.enabled ? 'turned off' : this.size <= 0 ? 'size 0%' : 'no timer') : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal NewPath is focused';
     if (state !== this.lastState) {
       if (this.lastState || state !== 'no timer') log('overlay', state);
       this.lastState = state;

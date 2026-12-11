@@ -40,6 +40,7 @@ const api = {
   timerGet: () => ipcRenderer.invoke('timer:get'),
   timerStart: (t: unknown) => ipcRenderer.invoke('timer:start', t),
   timerControl: (action: string) => ipcRenderer.invoke('timer:control', action),
+  timerAdd: (minutes: number) => ipcRenderer.invoke('timer:add', minutes),
   overlayPress: (action: string) => ipcRenderer.invoke('overlay:press', action),
   hotkeyCheck: (accel: string) => ipcRenderer.invoke('hotkey:check', accel) as Promise<'ok' | 'taken' | 'invalid'>,
   hotkeySuspend: (on: boolean) => ipcRenderer.invoke('hotkey:suspend', on),

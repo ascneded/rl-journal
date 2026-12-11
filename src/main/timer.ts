@@ -13,6 +13,7 @@ import {
   isCountUp,
   isEnded,
   isRunning,
+  parseAddMinutes,
   pauseTimer,
   remainingMs,
   resumeTimer,
@@ -81,6 +82,17 @@ export class TimerService {
       ...(input.mode === 'count' ? { amount: input.amount } : { minutes: Math.round(input.durationMs / 60000) }),
       ...(ready ? { ready: true } : {}),
     });
+    this.changed();
+    return this.timer;
+  }
+
+  /** Add a typed-in number of minutes to a countdown (also a finished one: it runs again). */
+  addMinutes(minutes: unknown, source: TimerSource = 'app'): TimerState | null {
+    const t = this.timer;
+    const m = parseAddMinutes(minutes);
+    if (!t || m === null || isCount(t) || isCountUp(t)) return t;
+    log('timer add', { minutes: m, source });
+    this.timer = extendTimer(t, Math.round(m * 60_000), Date.now());
     this.changed();
     return this.timer;
   }

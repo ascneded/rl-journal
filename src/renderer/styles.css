@@ -3925,7 +3925,7 @@ button.badge.open-badge:hover {
 
 /* 1.13: overlay size slider in Settings. */
 .overlay-scale {
-  width: 180px;
+  width: 240px;
   accent-color: var(--blue, #3b82f6);
   cursor: pointer;
 }

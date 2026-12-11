@@ -315,9 +315,9 @@ export type OverlayPosition = 'top-left' | 'top-center' | 'top-right';
 export type OverlaySize = 'small' | 'medium' | 'large' | 'xlarge';
 export const OVERLAY_SIZE_PCT: Record<OverlaySize, number> = { small: 80, medium: 100, large: 130, xlarge: 160 };
 
-/** Overlay size limits, in %. */
-export const OVERLAY_SCALE_MIN = 50;
-export const OVERLAY_SCALE_MAX = 250;
+/** Overlay size limits, in %. 0% means the overlay isn't shown at all. */
+export const OVERLAY_SCALE_MIN = 0;
+export const OVERLAY_SCALE_MAX = 400;
 
 /** A whole % between the limits (100 for anything that isn't a number). */
 export function clampOverlayScale(pct: unknown): number {

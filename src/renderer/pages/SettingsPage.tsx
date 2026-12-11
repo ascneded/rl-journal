@@ -807,7 +807,7 @@ export function SettingsPage() {
                 <div className="row between" style={{ padding: '10px 0' }}>
                   <div>
                     <div style={{ fontWeight: 500 }}>Overlay size</div>
-                    <div className="muted small">How big the timer is on top of the game, in % of its normal size.</div>
+                    <div className="muted small">How big the timer is on top of the game, in % of its normal size (0% hides it).</div>
                   </div>
                   <div className="row" style={{ gap: 10, alignItems: 'center' }}>
                     <input

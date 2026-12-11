@@ -31,8 +31,8 @@ describe('overlay size in %', () => {
     d.settings.overlayScale = 175;
     expect(normalizeData(d).settings.overlayScale).toBe(175);
     d.settings.overlayScale = 999;
-    expect(normalizeData(d).settings.overlayScale).toBe(250);
-    expect(clampOverlayScale(10)).toBe(50);
+    expect(normalizeData(d).settings.overlayScale).toBe(400); // 1.14: up to 400%
+    expect(clampOverlayScale(-10)).toBe(0); // 1.14: down to 0%
     expect(clampOverlayScale('big')).toBe(100);
     expect(clampOverlayScale(NaN)).toBe(100);
     expect(clampOverlayScale(112.4)).toBe(112);

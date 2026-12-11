@@ -44,6 +44,7 @@ declare global {
       timerGet(): Promise<TimerState | null>;
       timerStart(t: TimerStart): Promise<TimerState>;
       timerControl(action: TimerAction): Promise<TimerState | null>;
+      timerAdd(minutes: number): Promise<TimerState | null>;
       onTimerState(cb: (t: TimerState | null) => void): () => void;
       onTimerComplete(cb: (c: TimerCompletion) => void): () => void;
       onOverlayHint(cb: (hint: string) => void): () => void;
