@@ -66,7 +66,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 
 ### Profile
 
-- Your **profile picture** and **name**.
+- Your **profile picture** and **name**. The picture also shows in the top-right corner; click it to open your profile.
 - **Training hours per activity** (Free play, Dribbling, …), all time or per season, with totals: hours trained, days trained, hours per training day and your most trained activity.
 
 ### Training routines

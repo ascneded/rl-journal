@@ -4036,3 +4036,33 @@ button.badge.open-badge:hover {
 .ph-share {
   text-align: right;
 }
+/* 1.16: profile picture in the top-right corner. */
+.top-avatar {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  margin-left: 4px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--border, rgba(255, 255, 255, 0.15));
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  color: var(--text-2, var(--muted));
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.top-avatar:hover,
+.top-avatar.active {
+  border-color: var(--blue);
+}
+.top-avatar:hover {
+  transform: scale(1.06);
+}
+.top-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

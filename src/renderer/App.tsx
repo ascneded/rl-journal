@@ -133,6 +133,19 @@ function UpdatePill() {
   return null;
 }
 
+/** 1.16: the profile picture in the top-right corner; opens the Profile page. */
+function TopAvatar() {
+  const picture = useStore((s) => s.data.profile?.picture);
+  const name = useStore((s) => s.data.profile?.name);
+  const active = useStore((s) => s.view.name === 'profile');
+  const navigate = useStore((s) => s.navigate);
+  return (
+    <button className={`top-avatar ${active ? 'active' : ''}`} onClick={() => navigate({ name: 'profile' })} title={name ? `${name} · Profile` : 'Profile'} aria-label="Open your profile">
+      {picture ? <img src={picture} alt="" draggable={false} /> : <UserRound size={17} />}
+    </button>
+  );
+}
+
 function Notifications() {
   const [open, setOpen] = useState(false);
   const notifications = useStore((s) => s.data.notifications);
@@ -264,6 +277,7 @@ function TopBar() {
       <TimerPill />
       <LivePill />
       <Notifications />
+      <TopAvatar />
     </header>
   );
 }
