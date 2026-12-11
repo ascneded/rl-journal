@@ -120,9 +120,7 @@ export function TimerPill() {
         </button>
         {ended ? (
           <>
-            <button className="tp-btn tp-plus" onClick={() => window.rlj.timerControl('add5')} title="Add 5 more minutes" aria-label="Add 5 more minutes">
-              +5
-            </button>
+            <AddTimeButtons compact />
             <button className="tp-btn" onClick={actions.finish} title={`Log it (${fmtMinutes(fullMinutes(timer))})`} aria-label="Log the finished timer">
               <Check size={13} />
             </button>
@@ -329,40 +327,57 @@ export function RunningTimerCard() {
   );
 }
 
-/** More time for a countdown: type how many minutes. On a finished one it starts again for the extra minutes. */
-export function AddTimeButtons() {
-  const [text, setText] = useState('5');
+/** The last number typed in for "add time" (the next box starts with it). */
+let lastAddText = '5';
+
+/**
+ * More time for a countdown: type how many minutes. On a finished one it starts again for the extra
+ * minutes. `compact` = a small box and a + button (top bar, routine list).
+ */
+export function AddTimeButtons({ compact = false }: { compact?: boolean }) {
+  const [text, setText] = useState(lastAddText);
   const minutes = parseAddMinutes(text);
   const add = () => {
     if (minutes === null) {
       useStore.getState().toast({ kind: 'info', title: 'Type the minutes to add', body: `A number above 0, up to ${ADD_TIME_MAX_MINUTES} (for example 3, 2.5 or 1:30).` });
       return;
     }
+    lastAddText = text.trim();
     void window.rlj.timerAdd(minutes);
   };
+  const label = minutes === null ? 'Type the minutes to add' : `Add ${+minutes.toFixed(2)} more min`;
   return (
     <form
-      className="row add-time"
-      style={{ gap: 6, alignItems: 'center' }}
+      className={`row add-time ${compact ? 'compact' : ''}`}
+      style={{ gap: compact ? 3 : 6, alignItems: 'center' }}
       onSubmit={(e) => {
         e.preventDefault();
         add();
       }}
+      onClick={(e) => e.stopPropagation()}
     >
       <input
         className="input small"
-        style={{ width: 64 }}
+        style={{ width: compact ? 40 : 64 }}
         inputMode="decimal"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onFocus={(e) => e.target.select()}
         aria-label="Minutes to add"
-        title="Minutes to add (for example 3, 2.5 or 1:30)"
+        title="Minutes to add (for example 3, 2.5 or 1:30), then press Enter"
       />
-      <span className="small muted">min</span>
-      <button type="submit" className="btn small" disabled={minutes === null} title={minutes === null ? 'Type the minutes to add' : `Add ${+minutes.toFixed(2)} more min`}>
-        <Plus size={14} /> Add time
-      </button>
+      {compact ? (
+        <button type="submit" className="add-time-plus" disabled={minutes === null} title={label} aria-label={label}>
+          <Plus size={13} />
+        </button>
+      ) : (
+        <>
+          <span className="small muted">min</span>
+          <button type="submit" className="btn small" disabled={minutes === null} title={label}>
+            <Plus size={14} /> Add time
+          </button>
+        </>
+      )}
     </form>
   );
 }

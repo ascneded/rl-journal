@@ -25,7 +25,7 @@ import { fmtMinutes } from '../lib/format';
 import { afterRoutineAdded, startRoutineItemTimer } from '../lib/routineTimer';
 import { confirmDialog, Modal, NumberInput } from './ui';
 import { displayMs, fmtClock, isCount, isEnded, isReady, isRunning } from '../../shared/timer';
-import { useTick } from './TimerPill';
+import { AddTimeButtons, useTick } from './TimerPill';
 import type { Day, DayRoutine, DayRoutineItem, Season } from '../../shared/model';
 import type { RoutineItemState } from '../lib/journal';
 
@@ -229,9 +229,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
               {!st.done &&
                 (live && isEnded(live) ? (
                   <>
-                    <button className="icon-btn" title="Add 5 more minutes" aria-label="Add 5 more minutes" style={{ fontSize: 12, fontWeight: 700 }} onClick={() => window.rlj.timerControl('add5')}>
-                      +5
-                    </button>
+                    <AddTimeButtons compact />
                     <button className="icon-btn on-toggle" title="Done: log it" aria-label="Log the finished timer" onClick={() => window.rlj.timerControl('finish')}>
                       <Check size={15} />
                     </button>

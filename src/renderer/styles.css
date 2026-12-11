@@ -3917,10 +3917,37 @@ button.badge.open-badge:hover {
 }
 
 /* 1.13: "+5" on a finished timer in the top bar. */
-.timer-pill .tp-btn.tp-plus {
-  width: 32px;
+/* 1.16.1: small "type the minutes + add" box (top bar, routine list). */
+.add-time.compact {
+  flex: none;
+  margin: 0 2px;
+}
+.add-time.compact .input {
+  height: 24px;
+  padding: 0 6px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
+  text-align: center;
+  border-radius: 7px;
+}
+.add-time-plus {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--t-color, var(--blue)) 55%, transparent);
+  background: color-mix(in srgb, var(--t-color, var(--blue)) 22%, transparent);
+  color: var(--text, #fff);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+.add-time-plus:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--t-color, var(--blue)) 40%, transparent);
+}
+.add-time-plus:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 /* 1.13: overlay size slider in Settings. */
