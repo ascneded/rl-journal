@@ -13,6 +13,7 @@ export type View =
   | { name: 'day'; seasonId: string; dayId: string }
   | { name: 'stats'; seasonId?: string }
   | { name: 'routines' }
+  | { name: 'profile' }
   | { name: 'accounts' }
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'about' };

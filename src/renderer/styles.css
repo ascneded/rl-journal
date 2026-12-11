@@ -3929,3 +3929,110 @@ button.badge.open-badge:hover {
   accent-color: var(--blue, #3b82f6);
   cursor: pointer;
 }
+
+/* 1.15: Profile page. */
+.profile-hero {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.profile-pic {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--blue) 60%, transparent);
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  color: var(--blue);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  overflow: visible;
+  box-shadow: 0 12px 30px -12px color-mix(in srgb, var(--blue) 70%, transparent);
+}
+.profile-pic img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.profile-pic-edit {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--blue);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.profile-name {
+  font-size: 22px;
+  font-weight: 700;
+  max-width: 360px;
+  background: transparent;
+  border-color: transparent;
+  padding-left: 6px;
+  margin-left: -6px;
+}
+.profile-name:hover,
+.profile-name:focus {
+  border-color: var(--border, rgba(255, 255, 255, 0.15));
+}
+.profile-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--blue);
+}
+.profile-tile .pt-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text, inherit);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.profile-hours {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ph-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) 1fr 80px 110px;
+  gap: 14px;
+  align-items: center;
+}
+.ph-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ph-bar {
+  height: 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  overflow: hidden;
+}
+.ph-bar > div {
+  height: 100%;
+  border-radius: 6px;
+  min-width: 4px;
+}
+.ph-hours {
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ph-share {
+  text-align: right;
+}

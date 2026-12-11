@@ -64,6 +64,11 @@ Your journal is never replaced, not by updates and not by running the installer 
 
 ![Day](docs/screenshots/day.png)
 
+### Profile
+
+- Your **profile picture** and **name**.
+- **Training hours per activity** (Free play, Dribbling, …), all time or per season, with totals: hours trained, days trained, hours per training day and your most trained activity.
+
 ### Training routines
 - Save a **routine**: a list of trainings, each with a time, an amount or a stopwatch, e.g. *Freeplay 10 min, 50 shots in a training pack, Kickoffs with a stopwatch* (**Routines** in the sidebar).
 - Start it on any day: it shows as a checklist. Tick items off, or press **Start** to run their timers. With **Auto-next** on, the next item's timer starts by itself when one ends, so you can stay in game.

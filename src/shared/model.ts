@@ -349,6 +349,29 @@ export interface AppData {
   matches: MatchRecord[];
   notifications: AppNotification[];
   settings: Settings;
+  /** 1.15: the Profile page (a name and a picture). Missing until the user sets one. */
+  profile?: Profile;
+}
+
+/** The player's profile (Profile page). */
+export interface Profile {
+  name?: string;
+  /** Square picture as a small data URL (JPEG, 256 px). */
+  picture?: string;
+}
+
+/** Longest profile name / largest profile picture data URL kept. */
+export const PROFILE_NAME_MAX = 40;
+export const PROFILE_PICTURE_MAX = 1_500_000;
+
+/** A clean profile, or undefined if there's nothing valid in it. */
+export function cleanProfile(raw: unknown): Profile | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const out: Profile = {};
+  if (typeof r.name === 'string' && r.name.trim()) out.name = r.name.trim().slice(0, PROFILE_NAME_MAX);
+  if (typeof r.picture === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(r.picture) && r.picture.length <= PROFILE_PICTURE_MAX) out.picture = r.picture;
+  return out.name || out.picture ? out : undefined;
 }
 
 /** Payload sent from the main process when a live match finishes. */

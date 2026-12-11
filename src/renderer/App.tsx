@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Moon, RotateCcw, Settings, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Moon, RotateCcw, Settings, TriangleAlert, UserRound, X } from 'lucide-react';
 import { useStore, type View } from './store';
 import { ConfirmHost } from './components/ui';
 import { TimerPill } from './components/TimerPill';
@@ -11,6 +11,7 @@ import { AccountsPage } from './pages/AccountsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { RoutinesPage } from './pages/RoutinesPage';
 import { AboutPage } from './pages/AboutPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { applyTheme } from './lib/theme';
 import logo from '../../build/icon.svg';
 import { canEndDay, currentDate, dayForDate, dayNumber, findSeason, reopenableDate, seasonLabel } from './lib/journal';
@@ -30,6 +31,7 @@ function Sidebar() {
   const reopenable = !endable && reopenableDate(data.settings, calendarToday);
   const items: { icon: typeof House; label: string; view: View; match: View['name'][] }[] = [
     { icon: House, label: 'Seasons', view: { name: 'home' }, match: ['home', 'season', 'day'] },
+    { icon: UserRound, label: 'Profile', view: { name: 'profile' }, match: ['profile'] },
     { icon: ListChecks, label: 'Routines', view: { name: 'routines' }, match: ['routines'] },
     { icon: BarChart3, label: 'Statistics', view: { name: 'stats' }, match: ['stats'] },
     { icon: Link2, label: 'Accounts & Sync', view: { name: 'accounts' }, match: ['accounts'] },
@@ -234,6 +236,7 @@ function TopBar() {
         if (d) out.push(`Day ${dayNumber(s, d)}`);
       }
     }
+    if (view.name === 'profile') out.push('Profile');
     if (view.name === 'routines') out.push('Routines');
     if (view.name === 'stats') out.push('Statistics');
     if (view.name === 'accounts') out.push('Accounts & Sync');
@@ -339,6 +342,8 @@ function CurrentPage() {
       return <DayPage key={view.dayId} seasonId={view.seasonId} dayId={view.dayId} />;
     case 'stats':
       return <StatsPage initialSeasonId={view.seasonId} />;
+    case 'profile':
+      return <ProfilePage />;
     case 'routines':
       return <RoutinesPage />;
     case 'accounts':

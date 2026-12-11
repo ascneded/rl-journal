@@ -2,6 +2,7 @@
 import {
   DATA_VERSION,
   clampOverlayScale,
+  cleanProfile,
   OVERLAY_SIZE_PCT,
   type Activity,
   type AppData,
@@ -141,6 +142,9 @@ export function normalizeData(raw: any): AppData {
     notifications: Array.isArray(raw.notifications) ? raw.notifications : [],
     settings: { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) },
   };
+  // 1.15: profile name + picture.
+  const profile = cleanProfile(raw.profile);
+  if (profile) data.profile = profile;
   for (const k of REMOVED_SETTINGS) delete (data.settings as any)[k];
   // 1.7: private matches are logged unless the user turns that off (they were ignored by default before).
   const rev = typeof raw.settings?.settingsRev === 'number' ? raw.settings.settingsRev : 0;
