@@ -4780,6 +4780,29 @@ button.badge.open-badge:hover {
   filter: drop-shadow(0 0 3px rgba(255, 90, 170, 0.95)) drop-shadow(0 0 10px rgba(255, 40, 140, 0.6));
   animation: pt-shine 3.2s linear infinite;
 }
+/* 1.40: the Rocket League look of the ranks: the title in its rank's colour. */
+.pt-rl {
+  color: color-mix(in srgb, var(--tc) 55%, white);
+  text-shadow:
+    0 0 3px var(--tc),
+    0 0 11px color-mix(in srgb, var(--tc) 80%, transparent),
+    0 0 24px color-mix(in srgb, var(--tc) 45%, transparent);
+}
+.pt-rl-10 {
+  color: transparent;
+  text-shadow: none;
+  background: linear-gradient(100deg, #e2a4ff 0%, #ffffff 35%, #ffc4f4 50%, #ffffff 65%, #c98bff 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 3px rgba(214, 140, 255, 0.95)) drop-shadow(0 0 10px rgba(170, 80, 255, 0.6));
+  animation: pt-shine 3.2s linear infinite;
+}
+/* "SEASON 21 SUPERSONIC LEGEND" may need two lines. */
+.title-tile-plate .pt-rl,
+.title-plate .pt-rl {
+  white-space: normal;
+}
 @keyframes pt-shine {
   from {
     background-position: 100% 0;

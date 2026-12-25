@@ -3,6 +3,7 @@ import type { AppData, LiveStatus, LocalPlayer, UpdateStatus } from '../shared/m
 import type { TimerState } from '../shared/timer';
 import { createDefaultData, normalizeData } from './lib/journal';
 import { setTimeFormat, uid } from './lib/format';
+import { setRankStyle, wantedRankStyle } from './lib/rankStyle';
 import type { PlayerTitle } from './lib/titles';
 
 /** Tabs of the Settings page. */
@@ -127,6 +128,8 @@ export const useStore = create<State>((set, get) => ({
 // Durations everywhere follow Settings → Appearance → Times. Runs before React re-renders.
 useStore.subscribe((s, prev) => {
   if (s.data.settings.timeFormat !== prev.data.settings.timeFormat) setTimeFormat(s.data.settings.timeFormat);
+  // 1.40: the ranks' names, colours and emblems (the journal's own or Rocket League's).
+  setRankStyle(wantedRankStyle(s.data));
 });
 
 export async function loadInitialData() {

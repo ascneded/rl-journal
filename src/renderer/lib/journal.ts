@@ -189,6 +189,7 @@ export function normalizeData(raw: any): AppData {
   if (!THEMES.has(data.settings.theme)) data.settings.theme = DEFAULT_SETTINGS.theme;
   if (!MATCH_SORTS.has(data.settings.dayMatchesSort)) data.settings.dayMatchesSort = DEFAULT_SETTINGS.dayMatchesSort;
   if (!ENTRY_SORTS.has(data.settings.dayGamesSort)) data.settings.dayGamesSort = DEFAULT_SETTINGS.dayGamesSort;
+  if (data.settings.rankStyle !== 'rl') delete data.settings.rankStyle;
   if (data.settings.timeFormat !== 'hours') data.settings.timeFormat = 'days';
   // 1.13: the overlay size is a %; 1.12's Small … Extra large become the same size in %.
   const oldSize = raw.settings?.overlaySize;
