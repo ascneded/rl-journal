@@ -1,176 +1,181 @@
-// 1.40 (owner's wish): emblems for the Rocket League style of the ranks (Wood, Bronze … Supersonic Legend). Our own
-// drawings in the colours of those ranks, not the game's own picture files. A crest per rank: a faceted shield with
-// blades for wings, more and longer ones the higher you are, then a crown (Champion) and a halo (Supersonic Legend).
+// 1.40 (owner's wish): emblems for the Rocket League style of the ranks (Wood, Bronze … Supersonic Legend).
+// 1.41 (owner's wish): closer to the game's: glowing chrome outlines, one simple shape per rank (ring, hexagon, cut
+// triangle, star, gem), then a rhombus crest (Champion) and winged crests (Grand Champion, Supersonic Legend). Drawn by
+// us in that style, not the game's own picture files. Wood is ours: a frame of nailed planks.
 import type { ReactNode } from 'react';
 
-type Colors = [string, string, string];
-type Art = (id: string, c: Colors) => ReactNode;
 
-const SHIELD = 'M32 13 L46 18 L44.4 39 L32 56 L19.6 39 L18 18 Z';
-const SHIELD_RIGHT = 'M32 13 L46 18 L44.4 39 L32 56 Z';
-const PLATE = 'M32 17.6 L42 21.3 L40.7 37.4 L32 49.6 L23.3 37.4 L22 21.3 Z';
+type Art = (id: string) => ReactNode;
 
-/** One wing blade: from (x, y) pointing `deg` degrees (180 = left, 270 = up), cut off at a slant like a fin. */
-function blade(x: number, y: number, deg: number, len: number, w: number) {
-  const a = (deg * Math.PI) / 180;
-  const p = (u: number, v: number) => `${(x + u * Math.cos(a) - v * Math.sin(a)).toFixed(2)} ${(y + u * Math.sin(a) + v * Math.cos(a)).toFixed(2)}`;
-  return `M${p(0, -w * 0.5)} L${p(len * 0.72, -w * 0.62)} L${p(len, w * 0.5)} L${p(len * 0.2, w * 0.5)} L${p(0, w * 0.3)} Z`;
-}
-
-/** The left wing: `count` blades from the lowest (`degFrom`, `lenFrom`) to the top one (`degTo`, `lenTo`). */
-function wing(count: number, degFrom: number, degTo: number, lenFrom: number, lenTo: number, w: number) {
-  const out = [];
-  for (let i = 0; i < count; i++) {
-    const t = count > 1 ? i / (count - 1) : 1;
-    out.push(blade(23 - 2 * t, 41 - 19 * t, degFrom + (degTo - degFrom) * t, lenFrom + (lenTo - lenFrom) * t, w));
-  }
-  return out;
-}
-
-/** A pointed chevron with its tip at (32, y). */
-function chevron(y: number, half: number, thick: number) {
-  const drop = half * 0.72;
-  return `M32 ${y} L${32 + half} ${y + drop} V${y + drop + thick} L32 ${y + thick} L${32 - half} ${y + drop + thick} V${y + drop} Z`;
-}
-
-const stops = (id: string, list: string[]) => (
-  <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+/** A top-to-bottom gradient over the whole picture, from [offset, colour] stops. */
+const metal = (id: string, list: [number, string][]) => (
+  <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="60">
     {list.map((s, i) => (
-      <stop key={i} offset={i / (list.length - 1)} stopColor={s} />
+      <stop key={i} offset={s[0]} stopColor={s[1]} />
     ))}
   </linearGradient>
 );
 
-const BRONZE = ['#ffd2a6', '#c9793b', '#6d3512'];
-const SILVER = ['#ffffff', '#b4bfcc', '#5d6878'];
-const GOLD = ['#fff6bf', '#f4bd2a', '#935a00'];
-const PLATINUM = ['#e2ffff', '#4ed9dc', '#0d6b78'];
-const DIAMOND = ['#e0f1ff', '#3f94ff', '#0c3a9c'];
-const CHAMPION = ['#f3dcff', '#a95cf2', '#4a158f'];
-const GRAND = ['#ffd3cf', '#f0303f', '#7a0618'];
-const LEGEND = ['#ffffff', '#f3dcff', '#b06be0'];
+/** The glow round a drawing: tight and strong, then wide and soft. */
+const glow = (id: string, color: string) => (
+  <filter id={id} x="-30%" y="-30%" width="160%" height="160%">
+    <feDropShadow dx="0" dy="0" stdDeviation="0.9" floodColor={color} floodOpacity="0.9" />
+    <feDropShadow dx="0" dy="0" stdDeviation="2.4" floodColor={color} floodOpacity="0.55" />
+  </filter>
+);
 
-/** A crest: glow, wings, crown, the faceted shield with a dark plate, and `core` on the plate. */
-function crest(metal: string[], plate: string[], wings: string[], glow: number, crown: string, trim: string, core: (id: string) => ReactNode): Art {
-  return (id, c) => (
+/** An outlined shape in chrome with a mark inside it that never leaves the shape. */
+function outline(shape: string, light: string, stops: [number, string][], halo: string, mark: ReactNode): Art {
+  return (id) => (
     <>
       <defs>
-        {stops(`${id}m`, metal)}
-        {stops(`${id}t`, [metal[0], trim, metal[2]])}
-        {stops(`${id}p`, plate)}
-        <radialGradient id={`${id}glow`}>
-          <stop offset="0.2" stopColor={c[0]} stopOpacity="0.75" />
-          <stop offset="1" stopColor={c[0]} stopOpacity="0" />
-        </radialGradient>
-        <filter id={`${id}blur`} x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation="1.6" />
-        </filter>
+        {metal(`${id}m`, stops)}
+        {glow(`${id}g`, halo)}
+        <clipPath id={`${id}c`}>
+          <path d={shape} />
+        </clipPath>
       </defs>
-      {glow > 0 && <circle className="rk-pulse" cx="32" cy="29" r="32" fill={`url(#${id}glow)`} opacity={glow} />}
-      {wings.length > 0 && (
-        <g id={`${id}wing`}>
-          {wings.map((d, i) => (
-            <path key={i} d={d} fill={`url(#${id}m)`} stroke={metal[2]} strokeWidth="0.7" strokeLinejoin="round" />
-          ))}
+      <g filter={`url(#${id}g)`}>
+        <path d={shape} fill={halo} fillOpacity="0.1" />
+        <g clipPath={`url(#${id}c)`} fill={`url(#${id}m)`} stroke={light} strokeWidth="0.6" strokeLinejoin="round">
+          {mark}
         </g>
-      )}
-      {wings.length > 0 && <use href={`#${id}wing`} transform="matrix(-1 0 0 1 64 0)" />}
-      {crown !== '' && <path d={crown} fill={`url(#${id}t)`} stroke={metal[2]} strokeWidth="0.8" strokeLinejoin="round" />}
-      <path d={SHIELD} fill={`url(#${id}t)`} stroke={metal[2]} strokeWidth="1" strokeLinejoin="round" />
-      <path d={SHIELD_RIGHT} fill="#000" opacity="0.16" />
-      <path d="M18.9 18.4 L32 13.7 L45.1 18.4" fill="none" stroke="#fff" strokeOpacity="0.8" strokeWidth="0.8" />
-      <path d={PLATE} fill={`url(#${id}p)`} stroke={metal[2]} strokeWidth="0.9" strokeLinejoin="round" />
-      {core(id)}
+        <path d={shape} fill="none" stroke={light} strokeWidth="5.2" strokeLinejoin="miter" />
+        <path d={shape} fill="none" stroke={`url(#${id}m)`} strokeWidth="4.2" strokeLinejoin="miter" />
+      </g>
     </>
   );
 }
 
-const CROWN = 'M20 17.6 L17.5 7.5 L26 12.2 L32 3 L38 12.2 L46.5 7.5 L44 17.6 L32 13.2 Z';
-const CROWN_TALL = 'M20 17.6 L15.5 4.5 L23.6 9.6 L26.4 4.4 L32 -1 L37.6 4.4 L40.4 9.6 L48.5 4.5 L44 17.6 L32 13.2 Z';
+const RING = 'M32 9 A23 23 0 1 1 31.99 9 Z';
+const HEXAGON = 'M20 11.5 H44 L57 32 L44 52.5 H20 L7 32 Z';
+const TRIANGLE = 'M27 9.5 H37 L56.5 42 L49 53.5 H15 L7.5 42 Z';
+const STAR = 'M29.6 7.5 H34.4 L39.6 23.4 H56.4 L57.6 27.6 L44.4 37.4 L49.6 52.8 L45.8 55.6 L32 45.8 L18.2 55.6 L14.4 52.8 L19.6 37.4 L6.4 27.6 L7.6 23.4 H24.4 Z';
+const GEM = 'M18.5 11.5 H45.5 L56.5 26 L32 55.5 L7.5 26 Z';
 
-/** `n` chevrons on the plate, one above the other. */
-const chevrons = (n: number) => (id: string) => (
-  <>
-    {Array.from({ length: n }, (_, i) => (
-      <path key={i} d={chevron(33 - n * 3.3 + i * 6, 6.6, 3.2)} fill={`url(#${id}m)`} stroke="#000" strokeOpacity="0.35" strokeWidth="0.5" strokeLinejoin="round" />
-    ))}
-  </>
-);
-
-/** A cut gem on the plate, `s` times its size. */
-const gem = (s: number) => (id: string) => (
-    <g transform={`translate(32 32) scale(${s})`}>
-      <path className="rk-pulse" d="M0 -9 L7.5 -2.5 L0 10 L-7.5 -2.5 Z" fill="#fff" opacity="0.5" filter={`url(#${id}blur)`} />
-      <path d="M0 -9 L7.5 -2.5 L0 10 L-7.5 -2.5 Z" fill={`url(#${id}m)`} />
-      <path d="M0 -9 L-7.5 -2.5 L-2.6 -2.5 Z" fill="#fff" opacity="0.75" />
-      <path d="M0 -9 L-2.6 -2.5 H2.6 Z" fill="#fff" opacity="0.45" />
-      <path d="M-7.5 -2.5 H-2.6 L0 10 Z" fill="#fff" opacity="0.25" />
-      <path d="M2.6 -2.5 H7.5 L0 10 Z" fill="#000" opacity="0.22" />
-      <path d="M0 -9 L7.5 -2.5 L0 10 L-7.5 -2.5 Z" fill="none" stroke="#fff" strokeOpacity="0.8" strokeWidth="0.6" strokeLinejoin="round" />
-    </g>
-);
+/** The left wing of the two winged crests. */
+const GC_WING = 'M2 12 C8 17 14 19.6 21.5 20.6 L15 31 L20 40.5 L18.6 43.6 L11.6 40.6 L9 29.6 L2.6 25 Z';
+const SSL_WING = 'M1 9 C7 14.6 13 17.4 21 18.6 L14.8 29.6 L16.4 37 L10.8 35 L8.4 26.4 L1.6 21.6 Z';
+const SSL_FIN = 'M9.4 38.4 L13.6 38.2 L15.8 42.4 L8 46.4 Z M16.6 38.6 L20.8 39.8 L23.2 44 L18.8 43.8 Z';
 
 /** Wood, Bronze, Silver, Gold, Platinum, Diamond, Champion, Grand Champion, Supersonic Legend. */
 const RL_ART: Art[] = [
-  // Wood: planks nailed together, with a crack.
+  // Wood: four planks and a cross plank, held by nails.
   (id) => (
     <>
       <defs>
-        {stops(`${id}w`, ['#c08a52', '#8a5a2e', '#573417'])}
-        <clipPath id={`${id}clip`}>
-          <path d={SHIELD} />
-        </clipPath>
+        {metal(`${id}m`, [[0, '#d9a469'], [0.5, '#9a6433'], [1, '#6e4320']])}
+        {glow(`${id}g`, '#7a4a20')}
       </defs>
-      <path d={SHIELD} fill={`url(#${id}w)`} />
-      <g clipPath={`url(#${id}clip)`} fill="none" strokeLinecap="round">
-        <path d="M27.3 10 V58 M36.7 10 V58" stroke="#3a210c" strokeWidth="1.1" />
-        <path d="M28.2 10 V58 M37.6 10 V58" stroke="#e0b07a" strokeOpacity="0.45" strokeWidth="0.6" />
-        <path d="M21 16 C22.5 24 20.5 30 23 42 M24.6 14 C25.6 22 23.6 32 25.4 46 M30 12 C31.4 22 29.4 28 30.6 54 M33.8 12 C32.8 20 35 30 33.4 54 M39.4 14 C40.6 24 38.6 32 40 46 M43 16 C42 24 43.6 30 41.8 40" stroke="#4a2a10" strokeOpacity="0.6" strokeWidth="0.7" />
-        <ellipse cx="32" cy="30" rx="1.7" ry="2.9" stroke="#4a2a10" strokeWidth="0.8" />
-        <ellipse cx="32" cy="30" rx="0.6" ry="1.3" fill="#4a2a10" stroke="none" />
+      <g filter={`url(#${id}g)`} fill={`url(#${id}m)`} stroke="#3d220d" strokeWidth="0.9" strokeLinejoin="round">
+        <path d="M17.2 43.4 L42 14.6 L47.6 19.4 L22.8 48.4 Z" />
+        <path d="M10.5 9 H17.5 V55 H10.5 Z" />
+        <path d="M46.5 9 H53.5 V55 H46.5 Z" />
+        <path d="M7.5 11.5 L56.5 10.5 V18 L7.5 18.6 Z" />
+        <path d="M7.5 45.6 L56.5 46 V53.4 L7.5 52.8 Z" />
       </g>
-      <path d="M18.4 22 L45.6 22 L45.2 27 L18.8 27 Z" fill="#a87440" stroke="#3a210c" strokeWidth="0.9" strokeLinejoin="round" />
-      <path d="M19.8 38 H44.2 L41 43 H23 Z" fill="#a87440" stroke="#3a210c" strokeWidth="0.9" strokeLinejoin="round" />
-      <path d="M20 23.4 H44 M21.6 39.4 H42.4" stroke="#e8bd88" strokeOpacity="0.6" strokeWidth="0.6" />
-      <circle cx="22.6" cy="24.6" r="1.1" fill="#d5dae0" stroke="#33251a" strokeWidth="0.5" />
-      <circle cx="41.4" cy="24.6" r="1.1" fill="#d5dae0" stroke="#33251a" strokeWidth="0.5" />
-      <circle cx="25" cy="40.6" r="1.1" fill="#d5dae0" stroke="#33251a" strokeWidth="0.5" />
-      <circle cx="39" cy="40.6" r="1.1" fill="#d5dae0" stroke="#33251a" strokeWidth="0.5" />
-      <path d="M46 18 L41.6 20.4 L43 23.4 L38.6 27.6 L40 30.4" fill="none" stroke="#241304" strokeWidth="1.1" strokeLinejoin="round" />
-      <path d={SHIELD} fill="none" stroke="#3a210c" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M12.8 20 V44 M15.4 21 V40 M48.8 21 V43 M51.2 20 V38 M20 13.4 H44 M24 16 H40 M20 48.4 H45 M22 50.6 H38 M24.4 42.6 L43 21" fill="none" stroke="#3d220d" strokeOpacity="0.5" strokeWidth="0.7" strokeLinecap="round" />
+      <path d="M8.4 12.3 L55.6 11.4 M8.4 46.5 L55.6 46.9" fill="none" stroke="#f3cd9b" strokeOpacity="0.7" strokeWidth="0.7" />
+      <g fill="#dfe4ea" stroke="#33251a" strokeWidth="0.5">
+        <circle cx="14" cy="14.8" r="1.4" />
+        <circle cx="50" cy="14.4" r="1.4" />
+        <circle cx="14" cy="49.2" r="1.4" />
+        <circle cx="50" cy="49.6" r="1.4" />
+      </g>
     </>
   ),
-  crest(BRONZE, ['#5b2c10', '#2c1306'], [], 0, '', '#d98a4a', chevrons(1)),
-  crest(SILVER, ['#4a5565', '#1e2530'], wing(2, 172, 196, 9, 13, 6), 0, '', '#ccd5df', chevrons(2)),
-  crest(GOLD, ['#6b4300', '#2e1b00'], wing(3, 170, 212, 10, 18, 6), 0.25, '', '#ffd24a', chevrons(3)),
-  crest(PLATINUM, ['#0c4f5c', '#04222a'], wing(3, 168, 222, 12, 23, 7), 0.35, '', '#7becec', gem(0.85)),
-  crest(DIAMOND, ['#0c2c72', '#040f30'], wing(4, 165, 230, 12, 26, 7), 0.45, '', '#6fb2ff', gem(1.15)),
-  crest(CHAMPION, ['#3b1172', '#160530'], wing(4, 160, 236, 14, 28, 7), 0.5, CROWN, '#c98bff', gem(1.05)),
-  crest(GRAND, ['#5e0716', '#200208'], wing(6, 148, 243, 15, 32, 7), 0.7, CROWN_TALL, '#ffc23a', gem(1.1)),
-  // Supersonic Legend: white and violet, with a halo behind it.
-  (id, c) => (
+  outline(RING, '#ffcf9a', [[0, '#ffe0c2'], [0.35, '#c67a35'], [0.52, '#5e2f0a'], [0.66, '#a85c1c'], [1, '#f0a24e']], '#ff8a1e', <path d="M14 56 L41 12 L46 20 L27 58 Z" />),
+  outline(HEXAGON, '#ffffff', [[0, '#ffffff'], [0.4, '#a9adb3'], [0.55, '#4d5157'], [0.7, '#9da1a7'], [1, '#f1f3f5']], '#c9d3de', (
     <>
-      <g fill="none" stroke="#e9c6ff">
-        <circle cx="32" cy="23.7" r="31" strokeOpacity="0.55" strokeWidth="1" strokeDasharray="14 4.2" />
-        <circle cx="32" cy="23.7" r="28" strokeOpacity="0.35" strokeWidth="0.6" strokeDasharray="2 3" />
+      <path d="M17 58 L38 20 L43 25 L25 58 Z" />
+      <path d="M30 58 L47 28 L51 34 L38 58 Z" />
+    </>
+  )),
+  outline(TRIANGLE, '#fff08a', [[0, '#fffbe0'], [0.3, '#ffd92e'], [0.55, '#8a6200'], [0.75, '#d9a514'], [1, '#ffd93b']], '#ffb400', <path d="M12 24 L18.6 21 L32 35.6 L45.4 21 L52 24 L32 45 Z" />),
+  outline(STAR, '#e6ffff', [[0, '#ffffff'], [0.35, '#d5fbff'], [0.52, '#27b4f0'], [0.7, '#7fe6ff'], [1, '#d8fbff']], '#35c9f5', <path d="M10 60 L20 36 L27 38 L40 25 L30 44 L20 60 Z" />),
+  outline(GEM, '#9fe4ff', [[0, '#ffffff'], [0.25, '#7fe9ff'], [0.5, '#1187ee'], [0.68, '#0a4fc4'], [1, '#8fd0ff']], '#0a62ff', (
+    <>
+      <path d="M22 44 L43 17 L48 22 L28 49 Z" />
+      <path d="M31 53 L49.5 28 L55 28 L35 56 Z" />
+    </>
+  )),
+  // Champion: a white rhombus in front of a violet hexagon.
+  (id) => (
+    <>
+      <defs>
+        {metal(`${id}m`, [[0.15, '#ffffff'], [0.42, '#b98cff'], [0.56, '#4a2596'], [0.66, '#8d5be0'], [0.9, '#efe2ff']])}
+        {glow(`${id}g`, '#8a4bff')}
+      </defs>
+      <g filter={`url(#${id}g)`}>
+        <path d="M13.5 13.5 L25 16.5 H39 L50.5 13.5 L61 32 L50.5 50.5 L39 47.5 H25 L13.5 50.5 L3 32 Z" fill={`url(#${id}m)`} stroke="#efe2ff" strokeWidth="0.8" strokeLinejoin="round" />
+        <path d="M32 2.5 L51 32 L32 61.5 L13 32 Z" fill="#fff" />
+        <path d="M32 2.5 L51 32 L32 61.5 Z" fill="#c9b2f5" opacity="0.4" />
+        <path d="M32 18.5 L40.5 32 L32 45.5 L23.5 32 Z" fill="#5a2fb5" />
+        <path d="M32 23.5 L37.4 32 L32 40.5 L26.6 32 Z" fill="#2c1366" />
       </g>
-      {crest(LEGEND, ['#7a35c0', '#2a0a58'], wing(6, 146, 247, 16, 33, 7), 0.9, CROWN_TALL, '#ffffff', (k) => (
-        <>
-          <path className="rk-pulse" d="M32 20 L34.8 29.2 L41 32 L34.8 34.8 L32 47 L29.2 34.8 L23 32 L29.2 29.2 Z" fill="#ff9cf0" filter={`url(#${k}blur)`} />
-          <path d="M32 20.5 L34.4 29.6 L40.4 32 L34.4 34.4 L32 46 L29.6 34.4 L23.6 32 L29.6 29.6 Z" fill="#fff" />
-          <circle cx="32" cy="32" r="1.8" fill="#d58bff" />
-        </>
-      ))(id, c)}
+    </>
+  ),
+  // Grand Champion: red wings, a white band and a cut ruby.
+  (id) => (
+    <>
+      <defs>
+        {metal(`${id}m`, [[0.1, '#ffb3b0'], [0.35, '#ff4a4f'], [0.6, '#ff9a98'], [0.75, '#ffffff']])}
+        {glow(`${id}g`, '#ff2a3a')}
+      </defs>
+      <g filter={`url(#${id}g)`}>
+        <g id={`${id}w`}>
+          <path d={GC_WING} fill={`url(#${id}m)`} stroke="#ffe3e1" strokeWidth="0.9" strokeLinejoin="round" />
+        </g>
+        <use href={`#${id}w`} transform="matrix(-1 0 0 1 64 0)" />
+        <path d="M24 21.4 H40 L47.4 32 L40 42.6 H24 L16.6 32 Z" fill="#fff" stroke="#ffb0ae" strokeWidth="0.6" />
+        <path d="M16.6 32 H47.4 L40 42.6 H24 Z" fill="#ff8e8c" opacity="0.45" />
+        <path d="M32 9.5 L46 32 L32 54.5 L18 32 Z" fill="#ff8f8d" stroke="#ffffff" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M32 15 L42.6 32 L32 49 L21.4 32 Z" fill="#4a0f1c" />
+      </g>
+      <path d="M32 18.6 L40.4 32 L32 45.4 L23.6 32 Z" fill="#f0123c" />
+      <path d="M32 18.6 L23.6 32 H32 Z" fill="#ff8c92" />
+      <path d="M32 18.6 L40.4 32 H32 Z" fill="#ff5361" />
+      <path d="M32 45.4 L40.4 32 H32 Z" fill="#c4002c" />
+      <path className="rk-pulse" d="M32 25 L33.4 30.6 L38 32 L33.4 33.4 L32 39 L30.6 33.4 L26 32 L30.6 30.6 Z" fill="#fff" opacity="0.8" />
+    </>
+  ),
+  // Supersonic Legend: silver wings and fins, a pointed crest and a glowing magenta stone.
+  (id) => (
+    <>
+      <defs>
+        {metal(`${id}m`, [[0.05, '#ffffff'], [0.3, '#f4f6f8'], [0.45, '#b3b8bf'], [0.62, '#ffffff'], [1, '#c4c8ce']])}
+        {glow(`${id}g`, '#ffffff')}
+        <radialGradient id={`${id}s`} gradientUnits="userSpaceOnUse" cx="32" cy="30" r="10">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.3" stopColor="#ff7df5" />
+          <stop offset="0.65" stopColor="#c000c8" />
+          <stop offset="1" stopColor="#4a0060" />
+        </radialGradient>
+        <filter id={`${id}b`} x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="1.4" />
+        </filter>
+      </defs>
+      <g filter={`url(#${id}g)`}>
+        <g id={`${id}w`} fill={`url(#${id}m)`} stroke="#8f959d" strokeWidth="0.4" strokeLinejoin="round">
+          <path d={SSL_WING} />
+          <path d={SSL_FIN} />
+          <path d="M21 18.6 L14.8 29.6 L12 28 L13.4 17 Z" fill="#9ba1a9" opacity="0.45" stroke="none" />
+        </g>
+        <use href={`#${id}w`} transform="matrix(-1 0 0 1 64 0)" />
+        <path d="M22.6 19.4 H41.4 L48 29.6 L42.4 37.6 L32 53 L21.6 37.6 L16 29.6 Z" fill={`url(#${id}m)`} stroke="#7d838b" strokeWidth="0.6" strokeLinejoin="round" />
+        <path d="M22.6 19.4 H41.4 L38.8 23.4 H25.2 Z" fill="#fff" />
+        <path d="M16 29.6 L22.6 19.4 L25.2 23.4 L21 29.6 L32 46 V53 Z" fill="#fff" opacity="0.6" />
+        <path d="M42.4 37.6 L48 29.6 L43 29.6 L32 46 V53 Z" fill="#858b94" opacity="0.4" />
+      </g>
+      <path d="M23.4 25 H40.6 L41.6 28.4 L32 43 L22.4 28.4 Z" fill="#1c0626" />
+      <path d="M25 26.4 H39 L39.8 28.8 L32 40.4 L24.2 28.8 Z" fill={`url(#${id}s)`} />
+      <path className="rk-pulse" d="M32 20 L33.2 28.6 L42 30.4 L33.2 32 L32 42 L30.8 32 L22 30.4 L30.8 28.6 Z" fill="#ff8cf8" filter={`url(#${id}b)`} />
+      <path d="M32 22 L32.8 29.4 L40 30.4 L32.8 31.3 L32 39 L31.2 31.3 L24 30.4 L31.2 29.4 Z" fill="#fff" />
     </>
   ),
 ];
 
-/** The drawing for a level (1 … 10; the first two are both Wood). Small ones are blown up a bit, tall wings fitted in. */
-export function rlArt(level: number, id: string, c: Colors) {
-  const i = Math.max(0, level - 2);
-  const s = i < 2 ? 1.15 : i > 6 ? 0.93 : 1;
-  const down = i < 2 ? 34 * (1 - s) : i > 6 ? 10 : i === 6 ? 4 : 0;
-  return (
-    <g transform={`translate(${(32 * (1 - s)).toFixed(2)} ${down.toFixed(2)}) scale(${s})`}>{RL_ART[i](id, c)}</g>
-  );
+/** The drawing for a level (1 … 10; the first two are both Wood). */
+export function rlArt(level: number, id: string) {
+  return RL_ART[Math.max(0, level - 2)](id);
 }

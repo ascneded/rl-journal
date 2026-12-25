@@ -683,7 +683,7 @@ export function RankEmblem(props: {
     <svg viewBox="0 0 64 64" width={size} height={size} className={cls} style={{ ['--rk' as any]: c[0] }} role="img" aria-label={props.title ?? r.name}>
       <title>{props.title ?? r.name}</title>
       <defs>{grad(`${id}f`, c[0], c[1])}</defs>
-      {rankStyle() === 'rl' ? rlArt(r.level, id, c) : ART[r.level - 1](id, c)}
+      {rankStyle() === 'rl' ? rlArt(r.level, id) : ART[r.level - 1](id, c)}
     </svg>
   );
 }
