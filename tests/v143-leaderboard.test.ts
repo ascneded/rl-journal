@@ -9,6 +9,7 @@ import { changedDays, type LbDay, type LbRow } from '../src/shared/leaderboard';
 import { browserSignIn, Leaderboard } from '../src/main/leaderboard';
 import { cleanDays } from '../server/worker';
 import { browser, call, online, pc, rows, URL_, type Online } from './leaderboardOnline';
+import { currentSeason, seasonCalendar } from '../src/shared/rlSeasons';
 import { useStore } from '../src/renderer/store';
 import { LeaderboardPage, LeaderboardTable } from '../src/renderer/pages/LeaderboardPage';
 
@@ -54,10 +55,10 @@ describe('joining and sending', () => {
   it('sends nothing before joining, then everything, then only changes', async () => {
     const o = online();
     const { s, lb } = pc(o);
-    await lb.update({ level: 5, days: [day('2026-10-01', 40)] });
+    await lb.update({ level: 5, days: [day('2026-12-10', 40)] });
     expect(s.calls).toEqual([]);
     expect(await lb.join('Me')).toMatchObject({ state: 'joined', name: 'Me' });
-    const send = (minutes: number) => lb.update({ level: 5, days: [day('2026-10-01', minutes, 4, 2, 1)] });
+    const send = (minutes: number) => lb.update({ level: 5, days: [day('2026-12-10', minutes, 4, 2, 1)] });
     await send(130);
     expect(await rows(lb)).toMatchObject([{ name: 'Me', level: 5, hours: 2, games: 4, wins: 2, losses: 1, me: true }]);
     const n = s.calls.filter((c) => c === '/send').length;
@@ -72,7 +73,7 @@ describe('joining and sending', () => {
     const first = pc(o);
     await first.lb.join('Me');
     first.s.online = false;
-    const summary = { level: 2, days: [day('2026-10-01', 40), day('2026-10-02', 20)] };
+    const summary = { level: 2, days: [day('2026-12-10', 40), day('2026-12-11', 20)] };
     await first.lb.update(summary);
     expect(first.lb.status()).toMatchObject({ state: 'joined', waiting: true });
     const again = pc(o, '100001', first.s.file);
@@ -91,16 +92,16 @@ describe('joining and sending', () => {
     const other = pc(o);
     await other.lb.join('Me');
     await other.lb.update({ level: 1, days: [] });
-    expect((await rows(other.lb))[0].hours).toBe(450);
+    expect(o.db.prepare('SELECT COUNT(*) AS n, SUM(minutes) AS m FROM days').get()).toEqual({ n: 450, m: 27_000 });
   });
 
   it('asks to sign in again when the sign-in is no longer valid', async () => {
     const o = online();
     const { lb } = pc(o, '100001', { token: 'x'.repeat(43), joined: true, name: 'Me' });
-    await lb.update({ level: 1, days: [day('2026-10-01', 60)] });
+    await lb.update({ level: 1, days: [day('2026-12-10', 60)] });
     expect(lb.status()).toMatchObject({ state: 'out', name: 'Me', error: expect.stringContaining('signed out') });
     await lb.join('Me');
-    await lb.update({ level: 1, days: [day('2026-10-01', 60)] });
+    await lb.update({ level: 1, days: [day('2026-12-10', 60)] });
     expect((await rows(lb))[0].hours).toBe(1);
   });
 
@@ -120,14 +121,14 @@ describe('joining and sending', () => {
     await me.lb.join('Me');
     await sam.lb.join('Sam');
     const today = new Date().toISOString().slice(0, 10);
-    await sam.lb.update({ level: 7, days: [day('2020-01-01', 600), day(today, 120, 1, 1)] });
+    await sam.lb.update({ level: 7, days: [day('2026-12-09', 600), day(today, 120, 1, 1)] });
     expect((await rows(sam.lb)).map((r) => r.name)).toEqual(['Sam']);
     expect((await rows(me.lb)).map((r) => [r.name, r.me, r.hours])).toEqual([['Me', true, 0], ['Sam', false, 12]]);
-    expect((await rows(me.lb, 'season')).find((r) => r.name === 'Sam')).toMatchObject({ hours: 2, games: 1, level: 7 });
+    expect((await rows(me.lb, 'season')).find((r) => r.name === 'Sam')).toMatchObject({ hours: currentSeason(seasonCalendar(), today)!.number === 25 ? 12 : 2, games: 1, level: 7 });
     // A day that became empty is gone; nobody else's ids or days are ever given out.
-    await sam.lb.update({ level: 7, days: [day('2020-01-01', 600)] });
+    await sam.lb.update({ level: 7, days: [day('2026-12-09', 600)] });
     expect((await rows(sam.lb))[0]).toMatchObject({ hours: 10, games: 0 });
-    expect(JSON.stringify(await rows(me.lb))).not.toMatch(/10000|2020/);
+    expect(JSON.stringify(await rows(me.lb))).not.toMatch(/10000|2026/);
     o.db.exec("UPDATE players SET hidden = 1 WHERE name = 'Sam'");
     expect((await rows(me.lb)).map((r) => r.name)).toEqual(['Me']);
     expect((await rows(sam.lb)).map((r) => r.name)).toEqual(['Sam']);
@@ -137,7 +138,7 @@ describe('joining and sending', () => {
     const o = online();
     const { s, lb } = pc(o);
     await lb.join('Me');
-    await lb.update({ level: 1, days: [day('2026-10-01', 60)] });
+    await lb.update({ level: 1, days: [day('2026-12-10', 60)] });
     s.online = false;
     expect(await lb.leave()).toMatchObject({ state: 'joined', error: expect.stringContaining('nothing was deleted') });
     s.online = true;
@@ -215,8 +216,8 @@ describe('the page', () => {
   });
 
   it('shows totals and averages a day, no wins and losses', () => {
-    const html = renderToStaticMarkup(createElement(LeaderboardTable, { rows: [row('Sam', { hours: 120, games: 30, wins: 20, losses: 10, weekMinutes: 105, seasonMinutes: 48, weekGames: 12.5, seasonGames: 6, level: 8, me: true })], sort: 'training', onOpen: () => undefined }));
-    for (const t of ['Sam', '(you)', 'Possessed', '120 h', '1h 45m', '48m', '12.5', '7 days avg', 'Season avg']) expect(html).toContain(t);
+    const html = renderToStaticMarkup(createElement(LeaderboardTable, { rows: [row('Sam', { hours: 120, games: 30, wins: 20, losses: 10, weekMinutes: 105, seasonMinutes: 48, weekGames: 12.5, seasonGames: 6, level: 8, me: true })], sort: 'training', scope: 'season', onOpen: () => undefined }));
+    for (const t of ['Sam', '(you)', 'Possessed', '120 h', '1h 45m', '48m', '12.5', 'Last 7 days avg', 'Season avg', 'Season total']) expect(html).toContain(t);
     expect(html).not.toMatch(/wins|67%|NaN|undefined/i);
   });
 

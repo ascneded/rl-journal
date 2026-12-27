@@ -35,7 +35,7 @@ describe('averages a day', () => {
     const start = currentSeason(seasonCalendar(), day(0))!.start;
     const n = Math.round((Date.parse(day(0)) - Date.parse(start)) / 86_400_000) + 1;
     if (start <= day(8)) expect(r).toMatchObject({ seasonMinutes: Math.round(840 / n), seasonGames: Math.round(840 / n) / 10 });
-    expect(Object.keys(r).sort()).toEqual(['games', 'hours', 'level', 'losses', 'me', 'name', 'seasonGames', 'seasonMinutes', 'weekGames', 'weekMinutes', 'wins']);
+    expect(Object.keys(r).sort()).toEqual(['games', 'hours', 'level', 'losses', 'me', 'mvps', 'name', 'seasonGames', 'seasonMinutes', 'weekGames', 'weekMinutes', 'wins']);
     // The season tab has the same averages.
     expect((await rows(other.lb, 'season')).find((x) => x.name === 'Sam')).toMatchObject({ weekMinutes: r.weekMinutes, seasonMinutes: r.seasonMinutes });
   });

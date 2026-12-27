@@ -4,21 +4,22 @@ import { Eye, EyeOff, Lock, LogOut, RefreshCw, Trash2, Trophy } from 'lucide-rea
 import { useStore } from '../store';
 import { currentSeason, seasonCalendar } from '../../shared/rlSeasons';
 import { PROFILE_NAME_MAX } from '../../shared/model';
-import type { LbRow } from '../../shared/leaderboard';
+import { LB_FROM, type LbRow } from '../../shared/leaderboard';
 import { sortBoard, type LbSort } from '../lib/leaderboard';
-import { rankDef } from '../lib/ranks';
-import { relativeTime, todayISO } from '../lib/dates';
+import { formatLongDate, relativeTime, todayISO } from '../lib/dates';
 import { fmtMinutes, fmtNum } from '../lib/format';
-import { RankEmblem } from '../components/RankEmblem';
+import { DayBoard } from '../components/DayBoard';
+import { PlayerCell, RankCell } from '../components/LeaderboardCells';
 import { confirmDialog, EmptyState } from '../components/ui';
 
 const SORTS: [LbSort, string][] = [
-  ['training', 'Training'],
-  ['rank', 'Rank'],
-  ['games', 'Ranked games'],
   ['trainingDay', 'Training a day'],
   ['gamesDay', 'Games a day'],
+  ['training', 'Total training'],
+  ['games', 'Total games'],
+  ['rank', 'Rank'],
 ];
+type Section = 'day' | 'season' | 'all';
 
 export function LeaderboardPage() {
   const status = useStore((s) => s.leaderboard);
@@ -51,7 +52,7 @@ function Join() {
     <div className="card lb-join">
       <h2>Join the leaderboard</h2>
       <p>
-        Everyone on it sees your name, your rank, your training hours, your ranked games and your averages a day. They can also open your profile, with your wins and losses, your picture, your title
+        Everyone on it sees your name, your rank, your training hours, your ranked games, your averages a day, and how much you trained and played today. They can also open your profile, with your wins and losses, your picture, your title
         and the activities you trained most, and add you as a friend. You can hide your profile after joining.
       </p>
       <p className="muted small">
@@ -97,8 +98,8 @@ function Joined() {
   const status = useStore((s) => s.leaderboard);
   const navigate = useStore((s) => s.navigate);
   const extra = useStore((s) => s.data.settings.rlSeasons);
-  const [season, setSeason] = useState(true);
-  const [sort, setSort] = useState<LbSort>('training');
+  const [section, setSection] = useState<Section>('season');
+  const [sort, setSort] = useState<LbSort>('trainingDay');
   const [rows, setRows] = useState<LbRow[] | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -108,9 +109,10 @@ function Joined() {
   const refresh = useCallback(() => setTurn((n) => n + 1), []);
   // Again when your own scores arrive, so you see them right away.
   useEffect(() => {
+    if (section === 'day') return;
     let old = false;
     setLoading(true);
-    void window.rlj.leaderboardBoard(season ? 'season' : 'all').then((b) => {
+    void window.rlj.leaderboardBoard(section).then((b) => {
       if (old) return;
       setLoading(false);
       // Without a connection the last board stays.
@@ -122,13 +124,23 @@ function Joined() {
     });
     return () => {
       old = true;
+      setLoading(false);
     };
-  }, [season, turn, status.lastSent, status.name]);
+  }, [section, turn, status.lastSent, status.name]);
 
-  const pick = (s: boolean) => {
-    if (s !== season) setRows(null);
-    setSeason(s);
+  const pick = (s: Section) => {
+    if (s === section) return;
+    setRows(null);
+    setError('');
+    setSection(s);
+    setSort(s === 'all' ? 'training' : 'trainingDay');
   };
+  const open = (player: string) => navigate({ name: 'player', player });
+  const sections: [Section, string][] = [
+    ['season', now ? `Season ${now.number}` : 'This season'],
+    ['day', 'Today'],
+    ['all', 'All time'],
+  ];
   const leave = async () => {
     const ok = await confirmDialog({
       title: 'Leave the leaderboard?',
@@ -165,31 +177,40 @@ function Joined() {
       )}
       <div className="lb-bar">
         <div className="chips">
-          <button className={`chip ${season ? 'on' : ''}`} aria-pressed={season} onClick={() => pick(true)}>
-            {now ? `Season ${now.number}` : 'This season'}
-          </button>
-          <button className={`chip ${season ? '' : 'on'}`} aria-pressed={!season} onClick={() => pick(false)}>
-            All time
-          </button>
-        </div>
-        <div className="chips">
-          {SORTS.map(([id, label]) => (
-            <button key={id} className={`chip ${sort === id ? 'on' : ''}`} aria-pressed={sort === id} onClick={() => setSort(id)}>
+          {sections.map(([id, label]) => (
+            <button key={id} className={`chip ${section === id ? 'on' : ''}`} aria-pressed={section === id} onClick={() => pick(id)}>
               {label}
             </button>
           ))}
         </div>
+        {section !== 'day' && (
+          <div className="chips lb-sorts">
+            <span className="muted small">Sort by</span>
+            {SORTS.map(([id, label]) => (
+              <button key={id} className={`chip ${sort === id ? 'on' : ''}`} aria-pressed={sort === id} onClick={() => setSort(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <button className="icon-btn" onClick={refresh} disabled={loading} title="Refresh" aria-label="Refresh">
           <RefreshCw size={15} />
         </button>
       </div>
 
-      {error && error !== status.error && <div className="card small lb-error">{error}</div>}
-      {rows ? <LeaderboardTable rows={rows} sort={sort} onOpen={(player) => navigate({ name: 'player', player })} /> : !error && <EmptyState icon={<Trophy size={26} />} title="Loading the leaderboard…" />}
-      <div className="muted small lb-note">
-        Averages a day: over the last 7 days, and over all days of this season so far. Today counts too.
-        {(sort === 'trainingDay' || sort === 'gamesDay') && ' Sorted by the last 7 days.'}
-      </div>
+      {section === 'day' ? (
+        <DayBoard turn={turn} onOpen={open} />
+      ) : (
+        <>
+          {error && error !== status.error && <div className="card small lb-error">{error}</div>}
+          {rows ? <LeaderboardTable rows={rows} sort={sort} scope={section} onOpen={open} /> : !error && <EmptyState icon={<Trophy size={26} />} title="Loading the leaderboard…" />}
+          <div className="muted small lb-note">
+            {section === 'all' && `All time counts everything since season 25 started (${formatLongDate(LB_FROM)}). `}
+            Averages a day: over the last 7 days, and over all days of this season so far. Today counts too.
+            {(sort === 'trainingDay' || sort === 'gamesDay') && ' Sorted by the last 7 days.'}
+          </div>
+        </>
+      )}
 
       <div className="lb-foot">
         <span className="muted small">
@@ -213,62 +234,55 @@ function Joined() {
   );
 }
 
-export function LeaderboardTable({ rows, sort, onOpen }: { rows: LbRow[]; sort: LbSort; onOpen: (name: string) => void }) {
+type Column = [label: string, value: (r: LbRow) => string];
+const WEEK: [string, Column[]] = ['Last 7 days avg', [['Training a day', (r) => fmtMinutes(r.weekMinutes)], ['Games a day', (r) => fmtNum(r.weekGames, 1)]]];
+const AVERAGE: [string, Column[]] = ['Season avg', [['Training a day', (r) => fmtMinutes(r.seasonMinutes)], ['Games a day', (r) => fmtNum(r.seasonGames, 1)]]];
+const total = (title: string): [string, Column[]] => [title, [['Training', (r) => `${fmtNum(r.hours)} h`], ['Ranked games', (r) => fmtNum(r.games)]]];
+/** 1.50 (owner's wish): the season starts with the averages of the last 7 days, then the season's, then its total. */
+const COLUMNS = { season: [WEEK, AVERAGE, total('Season total')], all: [total('All time total'), WEEK, AVERAGE] };
+
+export function LeaderboardTable({ rows, sort, scope, onOpen }: { rows: LbRow[]; sort: LbSort; scope: 'season' | 'all'; onOpen: (name: string) => void }) {
   const list = sortBoard(rows, sort);
+  const groups = COLUMNS[scope];
   return (
     <div className="card lb-card">
-      <table className="lb-table">
+      <table className="lb-table lb-groups">
         <thead>
           <tr>
             <th rowSpan={2}>#</th>
             <th rowSpan={2}>Player</th>
             <th rowSpan={2}>Rank</th>
-            <th rowSpan={2} className="num">
-              Training
-            </th>
-            <th rowSpan={2} className="num">
-              Ranked games
-            </th>
-            <th colSpan={2} className="lb-group">
-              Training a day
-            </th>
-            <th colSpan={2} className="lb-group">
-              Ranked games a day
-            </th>
+            {groups.map(([title]) => (
+              <th key={title} colSpan={2} className="lb-group">
+                {title}
+              </th>
+            ))}
           </tr>
           <tr className="lb-sub">
-            <th className="num">7 days avg</th>
-            <th className="num">Season avg</th>
-            <th className="num">7 days avg</th>
-            <th className="num">Season avg</th>
+            {groups.map(([title, cols]) =>
+              cols.map(([label]) => (
+                <th key={title + label} className="num">
+                  {label}
+                </th>
+              )),
+            )}
           </tr>
         </thead>
         <tbody>
-          {list.map((r, i) => {
-            const def = rankDef(r.level);
-            return (
-              <tr key={r.name} className={r.me ? 'me' : ''}>
-                <td className={`lb-place p${i + 1}`}>{i + 1}</td>
-                <td className="lb-name">
-                  <button className="lb-open" onClick={() => onOpen(r.name)} title={`Open ${r.name}'s profile`}>
-                    {r.name}
-                  </button>
-                  {r.me && <span className="muted small"> (you)</span>}
-                </td>
-                <td>
-                  <span className="lb-rank" style={{ color: def.colors[0] }}>
-                    <RankEmblem level={def.level} size={26} title={def.name} /> {def.name}
-                  </span>
-                </td>
-                <td className="num">{fmtNum(r.hours)} h</td>
-                <td className="num">{fmtNum(r.games)}</td>
-                <td className="num">{fmtMinutes(r.weekMinutes)}</td>
-                <td className="num">{fmtMinutes(r.seasonMinutes)}</td>
-                <td className="num">{fmtNum(r.weekGames, 1)}</td>
-                <td className="num">{fmtNum(r.seasonGames, 1)}</td>
-              </tr>
-            );
-          })}
+          {list.map((r, i) => (
+            <tr key={r.name} className={r.me ? 'me' : ''}>
+              <td className={`lb-place p${i + 1}`}>{i + 1}</td>
+              <PlayerCell r={r} onOpen={onOpen} />
+              <RankCell level={r.level} />
+              {groups.map(([title, cols], g) =>
+                cols.map(([label, value]) => (
+                  <td key={title + label} className={`num ${g ? '' : 'lb-lead'}`}>
+                    {value(r)}
+                  </td>
+                )),
+              )}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

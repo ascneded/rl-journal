@@ -1,6 +1,6 @@
 // 1.43: what the leaderboard gets from the journal, and the order of the board.
 import type { AppData } from '../../shared/model';
-import { LB_ACTIVITIES, type LbDay, type LbProfile, type LbRow, type LbSummary } from '../../shared/leaderboard';
+import { LB_ACTIVITIES, type LbDay, type LbMvpWin, type LbProfile, type LbRow, type LbSummary } from '../../shared/leaderboard';
 import { trainingHours } from './profile';
 import { realId } from './friends';
 import { shownTitle, titleState } from './titles';
@@ -66,6 +66,9 @@ export function leaderboardProfile(data: AppData, today: string): LbProfile {
 }
 
 export type LbSort = 'training' | 'rank' | 'games' | 'trainingDay' | 'gamesDay';
+
+/** 1.50: the MVP days that weren't announced yet, oldest first. */
+export const newMvpWins = (won: LbMvpWin[], seen: string | undefined) => won.filter((w) => !seen || w.date > seen).sort((a, b) => (a.date < b.date ? -1 : 1));
 
 export function winRate(r: Pick<LbRow, 'wins' | 'losses'>): number | undefined {
   const n = r.wins + r.losses;

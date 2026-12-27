@@ -919,6 +919,7 @@ function registerIpc() {
   ipcMain.handle('leaderboard:share', (_e, on: unknown) => leaderboard?.setShare(on === true) ?? null);
   ipcMain.handle('leaderboard:update', (_e, s) => leaderboard?.update(s));
   ipcMain.handle('leaderboard:board', (_e, scope: unknown) => leaderboard?.board(scope === 'all' ? 'all' : 'season') ?? { rows: [] });
+  ipcMain.handle('leaderboard:today', (_e, date: unknown) => leaderboard?.today(String(date ?? '')) ?? { error: 'The leaderboard is off.' });
   ipcMain.handle('leaderboard:sign-out', () => leaderboard?.signOut() ?? null);
   ipcMain.handle('leaderboard:leave', () => leaderboard?.leave() ?? null);
 

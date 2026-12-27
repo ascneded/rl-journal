@@ -181,6 +181,7 @@ export function normalizeData(raw: any): AppData {
     if (Array.isArray(ts)) data.settings.titlesSeen = ts.filter((x: unknown) => typeof x === 'string');
     else delete data.settings.titlesSeen;
   }
+  if (data.settings.mvpSeen !== undefined && !/^\d{4}-\d\d-\d\d$/.test(String(data.settings.mvpSeen))) delete data.settings.mvpSeen;
   // 1.33: who private matches are played against now: dropped if it's not readable.
   const fs = data.settings.friendSession as any;
   if (fs !== undefined) {

@@ -12,6 +12,7 @@ import { formatLongDate } from '../lib/dates';
 import { fmtNum, fmtPct } from '../lib/format';
 import { RankEmblem } from '../components/RankEmblem';
 import { TitleText } from '../components/PlayerTitle';
+import { MvpCount } from '../components/LeaderboardCells';
 import { EmptyState } from '../components/ui';
 
 export function PlayerPage({ name }: { name: string }) {
@@ -57,7 +58,10 @@ export function PlayerProfile({ p }: { p: LbPlayer }) {
       <div className="card profile-hero">
         <div className="profile-pic still">{p.picture ? <img src={p.picture} alt={`${p.name}'s picture`} draggable={false} /> : <UserRound size={56} />}</div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 className="player-name">{p.name}</h1>
+          <h1 className="player-name">
+            {p.name}
+            <MvpCount n={p.mvps} />
+          </h1>
           {p.title && (
             <div className="profile-title" style={{ ['--tc' as any]: TITLE_COLORS[p.title.level] }}>
               <TitleText level={p.title.level} text={titleText(p.title.season, p.title.level)} />
@@ -98,11 +102,11 @@ export function PlayerProfile({ p }: { p: LbPlayer }) {
       </div>
 
       <Totals title="This season" t={p.season} />
-      <Totals title="All time" t={p.all} />
+      <Totals title="All time (since season 25)" t={p.all} />
 
       <div className="section-title">
         <h2>
-          <Dumbbell size={14} /> Most trained
+          <Dumbbell size={14} /> Most trained (whole journal)
         </h2>
       </div>
       <div className="card">

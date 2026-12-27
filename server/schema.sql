@@ -34,6 +34,14 @@ CREATE TABLE IF NOT EXISTS profiles (player_id TEXT PRIMARY KEY, picture TEXT, t
 CREATE TABLE IF NOT EXISTS accounts (account TEXT PRIMARY KEY, player_id TEXT NOT NULL) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS accounts_player ON accounts (player_id);
 CREATE TABLE IF NOT EXISTS tags (player_id TEXT PRIMARY KEY, tag TEXT NOT NULL UNIQUE);
+-- 1.50: the MVP of each day, decided once when the day is over everywhere (so a day changed later takes nothing away).
+CREATE TABLE IF NOT EXISTS mvps (date TEXT PRIMARY KEY, player_id TEXT NOT NULL, minutes INTEGER NOT NULL, games INTEGER NOT NULL) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS mvps_player ON mvps (player_id);
+CREATE INDEX IF NOT EXISTS days_date ON days (date);
+-- 1.50: All time counts from season 25 (LB_FROM in src/shared/leaderboard.ts), also for players who don't send anything new.
+UPDATE players SET (minutes, games, wins, losses) =
+  (SELECT COALESCE(SUM(d.minutes), 0), COALESCE(SUM(d.games), 0), COALESCE(SUM(d.wins), 0), COALESCE(SUM(d.losses), 0)
+   FROM days d WHERE d.player_id = players.id AND d.date >= '2026-12-09');
 -- Only hashes of the sign-in keys are kept.
 CREATE TABLE IF NOT EXISTS sessions (key_hash TEXT PRIMARY KEY, discord_id TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS logins (code_hash TEXT PRIMARY KEY, discord_id TEXT NOT NULL, challenge TEXT NOT NULL, expires INTEGER NOT NULL);

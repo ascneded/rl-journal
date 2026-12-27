@@ -5709,3 +5709,28 @@ button.place-chip:hover {
 .lb-table thead th { vertical-align: bottom; }
 .lb-table .lb-group { text-align: center; padding-bottom: 2px; }
 .lb-table .lb-sub th { padding-top: 2px; }
+
+/* 1.50: the Day section, the crown of an MVP of the day and its reward screen */
+.lb-sorts { align-items: center; }
+.lb-table .lb-lead, .lb-table .lb-points { font-weight: 700; }
+.lb-table .lb-most { color: #ffcf4a; font-weight: 700; }
+.mvp-count { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: rgba(255, 207, 74, 0.15); color: #ffcf4a; font-size: 12px; font-weight: 700; vertical-align: middle; white-space: nowrap; }
+.mvp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.mvp-card { display: flex; align-items: center; gap: 16px; }
+.mvp-card > svg { flex: none; color: #ffcf4a; }
+.mvp-card.empty > svg { color: var(--muted); opacity: 0.5; }
+.mvp-card.won { border-color: rgba(255, 207, 74, 0.4); background-image: linear-gradient(120deg, rgba(255, 207, 74, 0.14), transparent 60%); }
+.mvp-who { flex: 1; min-width: 0; }
+.mvp-kicker { font-size: 12px; font-weight: 600; color: var(--muted); }
+.mvp-card.won .mvp-kicker { color: #ffcf4a; }
+.mvp-name { font-family: var(--font-display); font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.mvp-stats { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 2px; font-size: 13.5px; }
+.mvp-stats span { display: inline-flex; align-items: center; gap: 6px; }
+.mvp-points { display: flex; flex-direction: column; align-items: flex-end; }
+.mvp-points b { font-family: var(--font-display); font-size: 26px; line-height: 1.1; }
+.mvp-pop { --tc: #ffcf4a; --rk: #ffcf4a; }
+.mvp-crown { display: block; margin: 22px auto 4px; color: #ffcf4a; fill: rgba(255, 207, 74, 0.22); filter: drop-shadow(0 0 22px rgba(255, 207, 74, 0.55)); }
+.mvp-pop-name { font-family: var(--font-display); font-size: 30px; font-weight: 700; overflow-wrap: anywhere; }
+.mvp-pop .mvp-stats { justify-content: center; margin-top: 8px; font-size: 16px; }
+.mvp-pop-points { margin-top: 8px; font-size: 18px; font-weight: 700; color: #ffcf4a; }
+.mvp-pop-total { margin: 10px 0 22px; color: #b6bec7; }

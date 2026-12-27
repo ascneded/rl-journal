@@ -3,7 +3,7 @@
 // simply still different, and goes out the next time.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { changedDays, dayKey, LB_ASK, LB_PORT, type LbBoard, type LbFound, type LbPlayer, type LbRow, type LbStatus, type LbSummary } from '../shared/leaderboard';
+import { changedDays, dayKey, LB_ASK, LB_PORT, type LbBoard, type LbFound, type LbPlayer, type LbRow, type LbStatus, type LbSummary, type LbToday } from '../shared/leaderboard';
 
 export interface LbFile {
   /** The key this PC got when signing in. */
@@ -274,6 +274,16 @@ export class Leaderboard {
         this.tell();
       }
       return { error };
+    }
+  }
+
+  /** 1.50: the day that's going on now (`date` = the player's own date). */
+  async today(date: string): Promise<LbToday | { error: string }> {
+    await this.ready;
+    try {
+      return await this.ask('/today', { date });
+    } catch (e) {
+      return { error: text(e) };
     }
   }
 

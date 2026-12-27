@@ -10,6 +10,18 @@ export const leaderboardOn = () => !!LEADERBOARD.url;
 /** Where Discord's sign-in comes back to on this PC. */
 export const LB_PORT = 47823;
 
+/**
+ * 1.50 (owner's wish): All time counts from the start of Rocket League season 25, for everybody. Days before it are
+ * left out. server/schema.sql has the same date.
+ */
+export const LB_FROM = '2026-12-09';
+
+/** 1.50 (owner's wish): the MVP of the day has the most training and ranked games: 1 point a minute, this many a game. */
+export const LB_GAME_POINTS = 7;
+export const lbPoints = (d: { minutes: number; games: number }) => d.minutes + LB_GAME_POINTS * d.games;
+/** The first day with an MVP. */
+export const LB_MVP_FROM = '2026-12-27';
+
 export interface LbDay {
   date: string;
   minutes: number;
@@ -66,6 +78,44 @@ export interface LbRow {
   weekGames: number;
   seasonMinutes: number;
   seasonGames: number;
+  /** 1.50: how many times they were the MVP of the day. */
+  mvps?: number;
+}
+
+/** 1.50: one player's day on the leaderboard. */
+export interface LbDayRow {
+  name: string;
+  level: number;
+  me: boolean;
+  minutes: number;
+  games: number;
+  points: number;
+  mvps: number;
+}
+
+/** The MVP of a day. `final`: the day is over everywhere and the reward is given. */
+export interface LbMvp {
+  date: string;
+  name: string;
+  me: boolean;
+  minutes: number;
+  games: number;
+  points: number;
+  final: boolean;
+}
+
+export type LbMvpWin = Pick<LbMvp, 'date' | 'minutes' | 'games' | 'points'>;
+
+export interface LbToday {
+  date: string;
+  /** Best day first. */
+  rows: LbDayRow[];
+  /** The day before's MVP. */
+  last?: LbMvp;
+  /** The days you were the MVP, newest first (30 at most). */
+  won: LbMvpWin[];
+  /** How many times you were the MVP. */
+  total: number;
 }
 
 export type LbTotals = Pick<LbRow, 'hours' | 'games' | 'wins' | 'losses'>;
@@ -86,6 +136,8 @@ export interface LbPlayer {
   picture?: string;
   title?: { level: number; season: number };
   activities: { name: string; hours: number }[];
+  /** 1.50: how many times they were the MVP of the day. */
+  mvps?: number;
 }
 
 export interface LbStatus {

@@ -235,7 +235,7 @@ export interface AppNotification {
   /** Optional navigation target. */
   target?: { seasonId: string; dayId?: string };
   /** 1.21: a page to open instead (1.27: or the Profile, for a new title). */
-  page?: 'ranks' | 'profile' | 'friends';
+  page?: 'ranks' | 'profile' | 'friends' | 'leaderboard';
 }
 
 /**
@@ -294,6 +294,8 @@ export interface Settings {
   rankNotify?: RankNotifyState;
   /** 1.27: ids of the ranked reward titles already announced (the "New item" screen), so none is shown twice. */
   titlesSeen?: string[];
+  /** 1.50: the newest day whose MVP reward was already announced. */
+  mvpSeen?: string;
   /** 1.33: who the user is playing private matches against now; only for games of that day (`date`). */
   friendSession?: { friendIds: string[]; date: string };
   closeToTray: boolean;

@@ -5,6 +5,7 @@ import { ConfirmHost } from './components/ui';
 import { TimerPill } from './components/TimerPill';
 import { RankUpPopup } from './components/RankUpPopup';
 import { TitlePopup } from './components/TitlePopup';
+import { MvpPopup, MvpWatcher } from './components/MvpPopup';
 import { titleState } from './lib/titles';
 import { RankEmblem } from './components/RankEmblem';
 import { HomePage } from './pages/HomePage';
@@ -517,6 +518,8 @@ export function App() {
       <RankUpPopup />
       <TitleWatcher />
       <TitlePopup />
+      <MvpWatcher />
+      <MvpPopup />
       <ConfirmHost />
     </div>
   );

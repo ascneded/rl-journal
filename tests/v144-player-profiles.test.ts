@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { addToDay, createDefaultData, createSeason } from '../src/renderer/lib/journal';
 import { leaderboardSummary } from '../src/renderer/lib/leaderboard';
 import { todayISO } from '../src/renderer/lib/dates';
+import { currentSeason, seasonCalendar } from '../src/shared/rlSeasons';
 import { cleanProfile } from '../server/worker';
 import type { LbPlayer, LbProfile, LbSummary } from '../src/shared/leaderboard';
 import { PlayerProfile } from '../src/renderer/pages/PlayerPage';
@@ -17,7 +18,7 @@ vi.hoisted(() => {
 const PICTURE = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
 const profile: LbProfile = { picture: PICTURE, title: { level: 7, season: 24 }, activities: [{ name: 'Free play', minutes: 150 }, { name: 'Aerials', minutes: 20 }] };
 const today = new Date().toISOString().slice(0, 10);
-const summary = (name: string, x: Partial<LbSummary> = {}): LbSummary => ({ level: 7, name, profile, days: [{ date: '2020-01-01', minutes: 600, games: 2, wins: 1, losses: 1 }, { date: today, minutes: 125, games: 1, wins: 1, losses: 0 }], ...x });
+const summary = (name: string, x: Partial<LbSummary> = {}): LbSummary => ({ level: 7, name, profile, days: [{ date: '2026-12-09', minutes: 600, games: 2, wins: 1, losses: 1 }, { date: today, minutes: 125, games: 1, wins: 1, losses: 0 }], ...x });
 const open = async (p: ReturnType<typeof pc>, name: string) => (await p.lb.player(name)) as LbPlayer & { error?: string };
 
 describe('one name', () => {
@@ -61,8 +62,8 @@ describe('profiles', () => {
     await me.lb.join('Me');
     const p = await open(me, 'sam');
     expect(p).toEqual({
-      name: 'Sam', level: 7, me: false, joined: today, shared: true, picture: PICTURE, title: { level: 7, season: 24 },
-      season: { hours: 2, games: 1, wins: 1, losses: 0 }, all: { hours: 12, games: 3, wins: 2, losses: 1 },
+      name: 'Sam', level: 7, me: false, joined: today, mvps: 0, shared: true, picture: PICTURE, title: { level: 7, season: 24 },
+      season: currentSeason(seasonCalendar(), today)!.number === 25 ? { hours: 12, games: 3, wins: 2, losses: 1 } : { hours: 2, games: 1, wins: 1, losses: 0 }, all: { hours: 12, games: 3, wins: 2, losses: 1 },
       activities: [{ name: 'Free play', hours: 2 }, { name: 'Aerials', hours: 0 }],
     });
     expect(JSON.stringify(p)).not.toContain('100001');

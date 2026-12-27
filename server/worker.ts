@@ -1,8 +1,9 @@
 // 1.43: the shared leaderboard's online part, a Cloudflare Worker with a D1 database.
 // Discord only tells it who somebody is: it asks for the Discord id, keeps that, and throws the Discord keys away.
-// A player can only change their own rows, and nobody can read another player's days: the board has whole-hour totals.
+// A player can only change their own rows. Others see totals and averages, and (1.50) the day that's going on now and
+// the MVP of the day before; nobody can read anybody's older days.
 import { currentSeason, seasonCalendar } from '../src/shared/rlSeasons';
-import { LB_ACCOUNTS, LB_ACTIVITIES, LB_ASK, LB_PICTURE_MAX, LB_PORT } from '../src/shared/leaderboard';
+import { LB_ACCOUNTS, LB_ACTIVITIES, LB_ASK, LB_FROM, LB_GAME_POINTS, LB_MVP_FROM, LB_PICTURE_MAX, LB_PORT, lbPoints, type LbToday } from '../src/shared/leaderboard';
 
 interface Statement {
   bind(...values: unknown[]): Statement;
@@ -137,7 +138,7 @@ async function send(id: string, body: any, env: Env) {
   if (!(await env.DB.prepare('SELECT 1 AS ok FROM players WHERE id = ?').bind(id).first())) throw new Refuse('NOT_JOINED');
   const days = cleanDays(body.days);
   const season = currentSeason(seasonCalendar(), isoDay(Date.now()));
-  const sum = (col: string, from = '') => `(SELECT COALESCE(SUM(${col}), 0) FROM days WHERE player_id = ?1${from})`;
+  const sum = (col: string, from: string) => `(SELECT COALESCE(SUM(${col}), 0) FROM days WHERE player_id = ?1 AND date >= ${from})`;
   const cols = ['minutes', 'games', 'wins', 'losses'];
   await env.DB.batch([
     env.DB.prepare(
@@ -147,8 +148,8 @@ async function send(id: string, body: any, env: Env) {
     ).bind(id, JSON.stringify(days)),
     env.DB.prepare('DELETE FROM days WHERE player_id = ? AND minutes = 0 AND games = 0').bind(id),
     env.DB.prepare(
-      `UPDATE players SET level = ?2, updated_at = ?3, season = ?4, ${cols.map((c) => `${c} = ${sum(c)}, s_${c} = ${sum(c, ' AND date >= ?5')}`).join(', ')} WHERE id = ?1`,
-    ).bind(id, Math.max(1, whole(body.level, 10)), new Date().toISOString(), season?.number ?? 0, season?.start ?? '9999'),
+      `UPDATE players SET level = ?2, updated_at = ?3, season = ?4, ${cols.map((c) => `${c} = ${sum(c, '?6')}, s_${c} = ${sum(c, '?5')}`).join(', ')} WHERE id = ?1`,
+    ).bind(id, Math.max(1, whole(body.level, 10)), new Date().toISOString(), season?.number ?? 0, season?.start ?? '9999', LB_FROM),
   ]);
   return { ok: true };
 }
@@ -173,6 +174,57 @@ export function dayAverages(
   return { weekMinutes: Math.round(sum('minutes') / 7), weekGames: one(sum('games') / 7), seasonMinutes: Math.round(season.minutes / n), seasonGames: one(season.games / n) };
 }
 
+/** Best day first: points, then training, then who joined first. */
+const BEST = `d.minutes + ${LB_GAME_POINTS} * d.games DESC, d.minutes DESC, p.joined_at, p.id`;
+
+/**
+ * Gives every day that's over its MVP, once. A day is over at noon UTC the day after: then it's over in every time
+ * zone, and what was played just before midnight had time to arrive.
+ */
+async function settleMvps(env: Env, now = Date.now()) {
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO mvps (date, player_id, minutes, games)
+     SELECT date, player_id, minutes, games FROM (
+       SELECT d.*, ROW_NUMBER() OVER (PARTITION BY d.date ORDER BY ${BEST}) AS place FROM days d JOIN players p ON p.id = d.player_id
+       WHERE p.hidden = 0 AND d.date >= ?1 AND d.date > COALESCE((SELECT MAX(date) FROM mvps), '') AND d.date <= ?2
+     ) WHERE place = 1`,
+  )
+    .bind(LB_MVP_FROM, isoDay(now - 1.5 * DAY))
+    .run();
+}
+
+/** 1.50 (owner's wish): who has the best day so far, the MVP of the day before, and the days you won. */
+export async function today(id: string, body: any, env: Env, now = Date.now()): Promise<LbToday> {
+  // The player's own date: the day before while it's still open after midnight, or already tomorrow far in the east.
+  const asked = typeof body.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(body.date) ? body.date : '';
+  const date = asked >= isoDay(now - 2 * DAY) && asked <= isoDay(now + DAY) ? asked : isoDay(now);
+  await settleMvps(env, now);
+  const { results } = await env.DB.prepare(
+    `SELECT p.name, p.level, p.id = ?1 AS me, COALESCE(d.minutes, 0) AS minutes, COALESCE(d.games, 0) AS games, (SELECT COUNT(*) FROM mvps WHERE player_id = p.id) AS mvps
+     FROM players p LEFT JOIN days d ON d.player_id = p.id AND d.date = ?2
+     WHERE (p.hidden = 0 AND d.date IS NOT NULL) OR p.id = ?1 ORDER BY ${BEST} LIMIT 500`,
+  )
+    .bind(id, date)
+    .all();
+  const before = isoDay(Date.parse(date) - DAY);
+  const given = await env.DB.prepare('SELECT p.name, p.id = ?1 AS me, m.minutes, m.games, p.hidden FROM mvps m JOIN players p ON p.id = m.player_id WHERE m.date = ?2').bind(id, before).first();
+  const last =
+    given ??
+    (before >= LB_MVP_FROM
+      ? await env.DB.prepare(`SELECT p.name, p.id = ?1 AS me, d.minutes, d.games, p.hidden FROM days d JOIN players p ON p.id = d.player_id WHERE d.date = ?2 AND p.hidden = 0 ORDER BY ${BEST} LIMIT 1`)
+          .bind(id, before)
+          .first()
+      : null);
+  const { results: won } = await env.DB.prepare('SELECT date, minutes, games FROM mvps WHERE player_id = ? ORDER BY date DESC LIMIT 30').bind(id).all();
+  return {
+    date,
+    rows: results.map((r) => ({ ...r, me: !!r.me, points: lbPoints(r) })),
+    ...(last && !last.hidden ? { last: { date: before, name: last.name, me: !!last.me, minutes: last.minutes, games: last.games, points: lbPoints(last), final: !!given } } : {}),
+    won: won.map((w) => ({ ...w, points: lbPoints(w) })),
+    total: results.find((r) => r.me)?.mvps ?? 0,
+  };
+}
+
 async function board(id: string, body: any, env: Env) {
   const all = body.scope === 'all';
   const s = all ? '' : 's_';
@@ -180,7 +232,7 @@ async function board(id: string, body: any, env: Env) {
   const now = currentSeason(seasonCalendar(), today);
   const season = now?.number ?? 0;
   const { results } = await env.DB.prepare(
-    `SELECT id, name, level, season = ?3 AS current, s_minutes, s_games, ${s}minutes / 60 AS hours, ${s}games AS games, ${s}wins AS wins, ${s}losses AS losses, id = ?1 AS me FROM players
+    `SELECT id, name, level, season = ?3 AS current, s_minutes, s_games, ${s}minutes / 60 AS hours, ${s}games AS games, ${s}wins AS wins, ${s}losses AS losses, id = ?1 AS me, (SELECT COUNT(*) FROM mvps WHERE player_id = players.id) AS mvps FROM players
      WHERE (hidden = 0 OR id = ?1) AND (?2 OR season = ?3) AND (${s}minutes > 0 OR ${s}games > 0 OR id = ?1)
      ORDER BY id = ?1 DESC, ${s}minutes DESC, name LIMIT 500`,
   )
@@ -260,7 +312,7 @@ async function recognize(id: string, body: any, env: Env) {
 /** A player's profile, found by the name on the board. Whole hours only, like the board. */
 async function player(id: string, body: any, env: Env) {
   const r = await env.DB.prepare(
-    'SELECT p.*, f.player_id AS shared, f.picture, f.title, f.activities, (SELECT tag FROM tags WHERE player_id = p.id AND EXISTS (SELECT 1 FROM accounts WHERE player_id = p.id)) AS tag FROM players p LEFT JOIN profiles f ON f.player_id = p.id WHERE p.name_key = ?1 AND (p.hidden = 0 OR p.id = ?2)',
+    'SELECT p.*, f.player_id AS shared, f.picture, f.title, f.activities, (SELECT tag FROM tags WHERE player_id = p.id AND EXISTS (SELECT 1 FROM accounts WHERE player_id = p.id)) AS tag, (SELECT COUNT(*) FROM mvps WHERE player_id = p.id) AS mvps FROM players p LEFT JOIN profiles f ON f.player_id = p.id WHERE p.name_key = ?1 AND (p.hidden = 0 OR p.id = ?2)',
   )
     .bind(nameKey(cleanName(body.name)), id)
     .first();
@@ -274,6 +326,7 @@ async function player(id: string, body: any, env: Env) {
     joined: r.joined_at.slice(0, 10),
     season: now ? { hours: hours(r.s_minutes), games: r.s_games, wins: r.s_wins, losses: r.s_losses } : { hours: 0, games: 0, wins: 0, losses: 0 },
     all: { hours: hours(r.minutes), games: r.games, wins: r.wins, losses: r.losses },
+    mvps: r.mvps,
     shared: !!r.shared,
     ...(r.tag ? { tag: r.tag } : {}),
     ...(r.picture ? { picture: r.picture } : {}),
@@ -284,7 +337,7 @@ async function player(id: string, body: any, env: Env) {
 
 /** Deletes everything about the player. */
 async function leave(id: string, env: Env) {
-  await env.DB.batch(['days WHERE player_id', 'profiles WHERE player_id', 'accounts WHERE player_id', 'tags WHERE player_id', 'players WHERE id', 'sessions WHERE discord_id', 'logins WHERE discord_id'].map((t) => env.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
+  await env.DB.batch(['days WHERE player_id', 'profiles WHERE player_id', 'accounts WHERE player_id', 'tags WHERE player_id', 'mvps WHERE player_id', 'players WHERE id', 'sessions WHERE discord_id', 'logins WHERE discord_id'].map((t) => env.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
   return { ok: true };
 }
 
@@ -319,6 +372,8 @@ async function handle(req: Request, env: Env): Promise<Response> {
       return json(await send(id, body, env));
     case '/board':
       return json(await board(id, body, env));
+    case '/today':
+      return json(await today(id, body, env));
     case '/player':
       return json(await player(id, body, env));
     case '/recognize':
