@@ -19,6 +19,7 @@ import {
   type MatchSort,
   type Measure,
   type Routine,
+  type RoutineClock,
   type RoutineItem,
   type RoutineItemKind,
   type Season,
@@ -29,7 +30,7 @@ import {
 } from '../../shared/model';
 import type { MapSort } from '../../shared/maps';
 import { DEFAULT_GAME_MODES, HONOR_DUEL_KEY, keyForLegacyName, playlistInfo, PRACTICE_MODE_NAMES, PRIVATE_KEYS } from '../../shared/playlists';
-import { addDays, diffDays, todayISO } from './dates';
+import { addDays, diffDays, toISO, todayISO } from './dates';
 import { fmtMinutes, fmtNum, uid } from './format';
 
 export const DEFAULT_SEASON_DAYS = 90;
@@ -213,6 +214,7 @@ export function normalizeData(raw: any): AppData {
   if (data.settings.rankStyle !== 'rl') delete data.settings.rankStyle;
   if (data.settings.timeFormat !== 'hours') data.settings.timeFormat = 'days';
   if (typeof data.settings.timerSkipHotkey !== 'string') data.settings.timerSkipHotkey = '';
+  if (data.settings.dayEndTime !== undefined && !validDayEndTime(data.settings.dayEndTime)) delete data.settings.dayEndTime;
   data.settings.padPause = cleanCombo(data.settings.padPause);
   data.settings.padFinish = cleanCombo(data.settings.padFinish);
   data.settings.padSkip = cleanCombo(data.settings.padSkip);
@@ -247,7 +249,11 @@ export function normalizeData(raw: any): AppData {
         d.routines = Array.isArray(d.routines) ? d.routines.filter((r) => r && Array.isArray(r.items)) : [];
         if (!d.routines.length) delete d.routines;
         // 1.5.0 stored work done before the routine was added; it's worked out from the day's log now.
-        for (const r of d.routines ?? []) for (const i of r.items) delete (i as any).prior;
+        for (const r of d.routines ?? [])
+          for (const i of r.items) {
+            delete (i as any).prior;
+            if (i.clock !== undefined && !validClock(i.clock)) delete i.clock;
+          }
       }
     }
     sortDays(s);
@@ -852,6 +858,54 @@ export function moveActivity(data: AppData, activityId: string, index: number) {
   list.forEach((x, i) => (x.order = i));
 }
 
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Games stay in the games sections (games are logged and counted there), everything else outside of them. */
+const fits = (from: Section | undefined, to: Section) => (from?.kind === 'games') === (to.kind === 'games');
+
+/** The sections an activity can be moved to, in the user's order (`taken`: one with the same name is there already). */
+export function activityTargets(data: AppData, activityId: string): { section: Section; taken: boolean }[] {
+  const a = activityById(data, activityId);
+  const from = sectionOfActivity(data, activityId);
+  if (!a || !from) return [];
+  return sortedSections(data)
+    .filter((s) => s.id !== from.id && fits(from, s))
+    .map((section) => ({ section, taken: data.activities.some((x) => x.sectionId === section.id && sameName(x.name, a.name)) }));
+}
+
+/** Move an activity to another section (at `index`, else at the end), with everything logged for it. */
+export function moveActivityTo(data: AppData, activityId: string, sectionId: string, index?: number): boolean {
+  const a = activityById(data, activityId);
+  if (!a || !activityTargets(data, activityId).some((t) => t.section.id === sectionId && !t.taken)) return false;
+  const old = a.sectionId;
+  a.sectionId = sectionId;
+  a.order = nextActivityOrder(data, sectionId, a);
+  if (index !== undefined) moveActivity(data, activityId, index);
+  sectionActivities(data, old).forEach((x, i) => (x.order = i));
+  return true;
+}
+
+/** The sections a section can be moved into: not itself, one inside it, or the one it's in now. */
+export function sectionTargets(data: AppData, sectionId: string): { section: Section; taken: boolean }[] {
+  const s = sectionById(data, sectionId);
+  if (!s || s.builtIn) return [];
+  const inside = descendantSectionIds(data, sectionId);
+  return sortedSections(data)
+    .filter((x) => !inside.has(x.id) && x.id !== s.parentId && fits(s, x))
+    .map((section) => ({ section, taken: childSections(data, section.id).some((x) => sameName(x.name, s.name)) }));
+}
+
+/** Move a section, with everything in it, into another one (it then counts as that one does: training, …). */
+export function moveSectionTo(data: AppData, sectionId: string, parentId: string): boolean {
+  const s = sectionById(data, sectionId);
+  const parent = sectionById(data, parentId);
+  if (!s || !parent || !sectionTargets(data, sectionId).some((t) => t.section.id === parentId && !t.taken)) return false;
+  const siblings = childSections(data, parentId);
+  s.parentId = parentId;
+  s.order = siblings.length ? Math.max(...siblings.map((x) => x.order)) + 1 : 0;
+  for (const id of descendantSectionIds(data, sectionId)) sectionById(data, id)!.kind = parent.kind ?? 'other';
+  return true;
+}
+
 export function isHonorDuel(a: Activity | undefined) {
   return a?.key === HONOR_DUEL_KEY;
 }
@@ -877,15 +931,82 @@ export function anyDayForDate(data: AppData, date: string): { season: Season; da
 // ---------------------------------------------------------------- the current day
 
 /**
- * The date of the current day: games are logged to it and the app shows it as today. With
- * "End days yourself" (the default) it stays until the user ends it, so playing past midnight still
- * counts for the day the session started. A day left open for a whole extra day moves on by itself
- * (nobody plays that long in one go), and with the setting off a new day starts at midnight.
+ * The date of the current day: games are logged to it and the app shows it as today. By default it stays
+ * until the user ends it, so playing past midnight still counts for the day the session started. A day left
+ * open for a whole extra day moves on by itself (nobody plays that long in one go). Days can also end by
+ * themselves at a set time (autoEndDay moves `openDay` on), or at midnight.
  */
 export function currentDate(settings: Settings, today = todayISO()): string {
   const open = settings.endDayManually ? settings.openDay : undefined;
-  if (!open || diffDays(open, today) >= 2 || diffDays(today, open) > 1) return today;
+  if (!open || diffDays(open, today) >= (settings.dayEndTime ? 3 : 2) || diffDays(today, open) > 1) return today;
   return open;
+}
+
+/** When days end: at a press of "End day", by themselves at a set time, or at midnight. */
+export type DayEnd = 'button' | 'time' | 'midnight';
+export const DEFAULT_DAY_END_TIME = '06:00';
+export const validDayEndTime = (t: unknown): t is string => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+
+export function dayEndMode(settings: Settings): DayEnd {
+  if (!settings.endDayManually) return 'midnight';
+  return validDayEndTime(settings.dayEndTime) ? 'time' : 'button';
+}
+
+/**
+ * The moment the day `date` ends with a set time. A time in the morning is the night after it (6:00: what you
+ * play at 2 at night still counts for the day before), one from noon on is that evening.
+ */
+export function dayEndsAt(date: string, time: string): Date {
+  const [h, min] = time.split(':').map(Number);
+  const [y, m, d] = (h < 12 ? addDays(date, 1) : date).split('-').map(Number);
+  return new Date(y, m - 1, d, h, min);
+}
+
+/** The day a moment belongs to, when days end at a set time. */
+export function dateAt(now: Date, time: string): string {
+  const today = toISO(now);
+  if (now < dayEndsAt(addDays(today, -1), time)) return addDays(today, -1);
+  return now >= dayEndsAt(today, time) ? addDays(today, 1) : today;
+}
+
+/** The day that's current now that the open one is over (days end at a set time), or null while it isn't. */
+export function dueDay(settings: Settings, now = new Date()): string | null {
+  if (dayEndMode(settings) !== 'time') return null;
+  const date = dateAt(now, settings.dayEndTime!);
+  const open = settings.openDay;
+  if (!open) return date;
+  const behind = diffDays(open, date);
+  // Ended with the button before its time: the next day is open already.
+  if (behind === 0 || behind === -1) return null;
+  if (behind === 1 && settings.keptDay === open) return null;
+  return date;
+}
+
+/** End the current day if its time has come. Returns the new current date. */
+export function autoEndDay(data: AppData, now = new Date()): string | null {
+  const s = data.settings;
+  const date = dueDay(s, now);
+  if (!date) return null;
+  if (s.openDay && s.openDay < date) s.endedDay = s.openDay;
+  else delete s.endedDay;
+  s.openDay = date;
+  delete s.keptDay;
+  return date;
+}
+
+/** Choose when days end. The day that's open stays the current one, unless its time is over already. */
+export function setDayEnd(data: AppData, mode: DayEnd, time = DEFAULT_DAY_END_TIME, now = new Date()) {
+  const s = data.settings;
+  const before = dayEndMode(s);
+  if (mode === 'time' && validDayEndTime(time)) s.dayEndTime = time;
+  else delete s.dayEndTime;
+  s.endDayManually = mode !== 'midnight';
+  delete s.keptDay;
+  if (before === 'midnight' || mode === 'midnight') {
+    delete s.endedDay;
+    if (s.endDayManually) s.openDay = s.dayEndTime ? dateAt(now, s.dayEndTime) : toISO(now);
+  }
+  autoEndDay(data, now);
 }
 
 /** The current day can be ended once its date has come (not when it's already tomorrow's day). */
@@ -899,6 +1020,7 @@ export function endDay(data: AppData, today = todayISO()): string | null {
   if (!canEndDay(s, today)) return null;
   const ended = currentDate(s, today);
   s.endedDay = ended;
+  delete s.keptDay;
   s.openDay = addDays(ended, 1);
   return s.openDay;
 }
@@ -911,11 +1033,14 @@ export function reopenableDate(settings: Settings, today = todayISO()): string |
 }
 
 /** Make the day that was just ended the current day again. */
-export function reopenDay(data: AppData, today = todayISO()): boolean {
-  const date = reopenableDate(data.settings, today);
+export function reopenDay(data: AppData, today = todayISO(), now = new Date()): boolean {
+  const s = data.settings;
+  const date = reopenableDate(s, today);
   if (!date) return false;
-  data.settings.openDay = date;
-  delete data.settings.endedDay;
+  s.openDay = date;
+  delete s.endedDay;
+  // Its time is over already: it's kept open until the next time days end (or until it's ended by hand).
+  if (dayEndMode(s) === 'time' && now >= dayEndsAt(date, s.dayEndTime!)) s.keptDay = date;
   return true;
 }
 
@@ -1721,6 +1846,39 @@ export function nextRoutineItem(day: Day, dr: DayRoutine) {
   return next;
 }
 
+function validClock(c: unknown): c is RoutineClock {
+  const x = c as RoutineClock;
+  return !!x && [x.elapsedMs, x.durationMs, x.logged, x.progress].every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0);
+}
+
+/**
+ * Remember where the timer of a routine item was when it was skipped or stopped early. `logged` = the minutes of
+ * that timer that are on the day by now. Nothing to remember once the item is done, or if its timer never ran.
+ */
+export function keepRoutineClock(day: Day, dayRoutineId: string, itemId: string, ran: Omit<RoutineClock, 'progress'>) {
+  const item = findDayRoutine(day, dayRoutineId)?.items.find((i) => i.id === itemId);
+  if (!item || itemMeasure(item) !== 'time') return;
+  const st = routineItemState(day, itemId);
+  if (st.done) delete item.clock;
+  else if (ran.elapsedMs >= 1000) item.clock = { elapsedMs: Math.round(ran.elapsedMs), durationMs: ran.durationMs, logged: round2(ran.logged), progress: st.progress };
+}
+
+/**
+ * Where the timer of an item goes on from: as it was left, moved along with what was logged (or taken off the
+ * day) for the item since, so in the end the item gets exactly the time it asks for. Null = it starts afresh.
+ */
+export function routineClock(day: Day, item: DayRoutineItem): { durationMs: number; elapsedMs: number; loggedMinutes: number } | null {
+  const c = item.clock;
+  if (!c || itemMeasure(item) !== 'time') return null;
+  const st = routineItemState(day, item.id);
+  if (st.done) return null;
+  const since = round2(st.progress - c.progress);
+  const elapsedMs = Math.max(0, Math.round(c.elapsedMs + since * 60_000));
+  const loggedMinutes = Math.max(0, round2(c.logged + since));
+  if (itemKind(item) === 'stopwatch') return { durationMs: 0, elapsedMs, loggedMinutes };
+  return c.durationMs - elapsedMs >= 1000 ? { durationMs: c.durationMs, elapsedMs, loggedMinutes } : null;
+}
+
 /** An item can be skipped while it isn't done and something else in its routine still is to do. */
 export function canSkipRoutineItem(day: Day, dr: DayRoutine, itemId: string) {
   const states = routineItemStates(day);
@@ -1737,7 +1895,8 @@ function putLast(day: Day, dr: DayRoutine, item: DayRoutineItem) {
 /**
  * Skip an item: it stays to do and the routine moves on; it comes back once everything else is done
  * (several skipped items in the order they were skipped). `trained` = minutes its timer already ran:
- * logged for the item, so only the rest is left when it comes back. Returns the item the routine is on now.
+ * logged for the item, so only the rest is left when it comes back (keepRoutineClock remembers the timer
+ * itself). Returns the item the routine is on now.
  */
 export function skipRoutineItem(day: Day, dayRoutineId: string, itemId: string, trained = 0, by: SessionSource = 'timer', note?: string) {
   const dr = findDayRoutine(day, dayRoutineId);
@@ -1792,6 +1951,7 @@ export function completeRoutineItem(day: Day, dayRoutineId: string, itemId: stri
   }
   item.done = true;
   delete item.skips;
+  delete item.clock;
   if (itemMeasure(item) === 'amount') {
     item.loggedAmount = v;
     if (v > 0) addToDay(day, { activityId: item.activityId, measure: 'amount', amount: v, note: note ?? item.note }, true, { by, routineItemId: item.id });

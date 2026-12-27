@@ -1,5 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, House, Info, Link2, ListChecks, Map as MapIcon, Medal, Moon, RotateCcw, Settings, TriangleAlert, Trophy, UserRound, Users, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bell, CheckCircle2, Heart, History, House, Info, Link2, ListChecks, Map as MapIcon, Medal, Moon, RotateCcw, Settings, TriangleAlert, Trophy, UserRound, Users, X } from 'lucide-react';
 import { useStore, type View } from './store';
 import { ConfirmHost } from './components/ui';
 import { TimerPill } from './components/TimerPill';
@@ -18,6 +18,7 @@ import { RoutinesPage } from './pages/RoutinesPage';
 import { MapsPage } from './pages/MapsPage';
 import { PromptPill } from './components/PromptPill';
 import { AboutPage } from './pages/AboutPage';
+import { UpdatesPage } from './pages/UpdatesPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RanksPage } from './pages/RanksPage';
 import { FriendsPage } from './pages/FriendsPage';
@@ -28,7 +29,7 @@ import { rankDef, rankNotes, rankNow, wonWithBigDay } from './lib/ranks';
 import { applyTheme } from './lib/theme';
 import logo from '../../build/icon.svg';
 import { canEndDay, currentDate, dayForDate, dayNumber, findSeason, reopenableDate, seasonLabel } from './lib/journal';
-import { endCurrentDay, reopenEndedDay } from './components/DayTools';
+import { endCurrentDay, reopenEndedDay, untilDayEnds } from './components/DayTools';
 import { relativeTime, todayISO } from './lib/dates';
 import { playlistInfo } from '../shared/playlists';
 import { accountForPlayer, notify } from './lib/sync';
@@ -53,6 +54,7 @@ function Sidebar() {
     { icon: BarChart3, label: 'Statistics', view: { name: 'stats' }, match: ['stats'] },
     { icon: Link2, label: 'Accounts & Sync', view: { name: 'accounts' }, match: ['accounts'] },
     { icon: Settings, label: 'Settings', view: { name: 'settings' }, match: ['settings'] },
+    { icon: History, label: 'Updates', view: { name: 'updates' }, match: ['updates'] },
     { icon: Heart, label: 'About', view: { name: 'about' }, match: ['about'] },
   ];
   const appIcon = useStore((s) => s.appIcon);
@@ -82,7 +84,7 @@ function Sidebar() {
           <button
             className="season-mini"
             onClick={() => navigate({ name: 'day', seasonId: today.season.id, dayId: today.day.id })}
-            title={cur === calendarToday ? 'Open today' : 'Open the current day (games are logged to it until you end it)'}
+            title={cur === calendarToday ? 'Open today' : `Open the current day (games are logged to it ${untilDayEnds(data.settings)})`}
           >
             <div className="label">{cur === calendarToday ? 'Today' : 'Current day'}</div>
             <div className="title">
@@ -301,6 +303,7 @@ function TopBar() {
     if (view.name === 'stats') out.push('Statistics');
     if (view.name === 'accounts') out.push('Accounts & Sync');
     if (view.name === 'settings') out.push('Settings');
+    if (view.name === 'updates') out.push('Updates');
     if (view.name === 'about') out.push('About');
     return out;
   }, [view, data]);
@@ -423,6 +426,8 @@ function CurrentPage() {
       return <AccountsPage />;
     case 'settings':
       return <SettingsPage />;
+    case 'updates':
+      return <UpdatesPage />;
     case 'about':
       return <AboutPage />;
   }

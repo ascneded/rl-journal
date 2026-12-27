@@ -142,6 +142,19 @@ export interface DayRoutineItem extends RoutineItem {
    * A rising number, so items skipped again come back after the others, in order.
    */
   skips?: number;
+  /** 1.51: where its timer was when it was skipped or stopped early: it goes on from there. */
+  clock?: RoutineClock;
+}
+
+/** The timer of a routine item that isn't done yet, as it was left. */
+export interface RoutineClock {
+  elapsedMs: number;
+  /** The timer's full length (0 for a stopwatch). */
+  durationMs: number;
+  /** Minutes of it that are on the day already. */
+  logged: number;
+  /** The item's progress at that moment, to notice work logged or removed since. */
+  progress: number;
 }
 
 /** A routine started on a day. Items are copied so later edits to the routine don't change past days. */
@@ -367,10 +380,14 @@ export interface Settings {
    * current day, so a session past midnight counts for the day it started.
    */
   endDayManually: boolean;
+  /** 1.51, with endDayManually: the time ("06:00") a day ends by itself. Missing = only with "End day". */
+  dayEndTime?: string;
   /** With endDayManually: the date of the day games are logged to (the current day). */
   openDay?: string;
   /** The date the user last ended with "End day" (it can be reopened while it's the day before the current one). */
   endedDay?: string;
+  /** 1.51: a day reopened after it ended by itself: it stays open until the next time days end. */
+  keptDay?: string;
   /** Players seen in the last live match, used for "that's me" linking. */
   lastMatchPlayers?: LocalPlayer[];
   /** The player last seen controlling the game on this PC. */

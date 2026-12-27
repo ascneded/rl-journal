@@ -1,5 +1,6 @@
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
+  ArrowRightLeft,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -27,6 +28,7 @@ import {
 import { useStore, type SettingsTab } from '../store';
 import { confirmDialog, Field, Modal, Segmented, Toggle } from '../components/ui';
 import {
+  activityTargets,
   activityToSection,
   childSections,
   DEFAULT_SETTINGS,
@@ -35,6 +37,7 @@ import {
   descendantSectionIds,
   dropActivitiesFromRoutines,
   moveActivity,
+  moveActivityTo,
   moveSection,
   nextActivityOrder,
   normalizeData,
@@ -43,12 +46,14 @@ import {
   sectionLabel,
   sortedSections,
 } from '../lib/journal';
-import { relativeTime, todayISO } from '../lib/dates';
+import { relativeTime } from '../lib/dates';
 import { otherShortcuts, ShortcutInput } from '../components/ShortcutInput';
 import { PadInput } from '../components/PadInput';
 import { canUseRlRanks } from '../lib/rankStyle';
 import { AppearanceSettings } from '../components/Appearance';
 import { FreeplayOfferSettings } from '../components/FreeplayOffer';
+import { DayEndSetting } from '../components/DayEndSetting';
+import { MoveToSectionModal, type MoveItem } from '../components/MoveToSection';
 import { PlaceButton } from '../components/TrainingPlace';
 import { fmtMinutes, uid } from '../lib/format';
 import { allSeasonTexts } from '../lib/textExport';
@@ -158,24 +163,45 @@ function SectionsManager() {
   const toast = useStore((s) => s.toast);
   const [adding, setAdding] = useState<{ parentId?: string } | null>(null);
   const [newAct, setNewAct] = useState<Record<string, string>>({});
-  // Drag-to-reorder state: which activity is dragged and where it would land.
+  const [moving, setMoving] = useState<MoveItem | null>(null);
+  // Drag-to-move state: which activity is dragged and where it would land (next to another one, or at the end of a section).
   const [drag, setDrag] = useState<{ id: string; sectionId: string } | null>(null);
-  const [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null);
+  const [drop, setDrop] = useState<{ sectionId: string; id?: string; after?: boolean } | null>(null);
+  const dropSections = useMemo(() => new Set(drag ? activityTargets(data, drag.id).filter((t) => !t.taken).map((t) => t.section.id) : []), [data, drag]);
 
   const move = (activityId: string, index: number) =>
     mutate((d) => {
       moveActivity(d, activityId, index);
     });
 
-  const finishDrag = () => {
-    if (drag && drop && drop.id !== drag.id) {
-      const list = sectionActivities(data, drag.sectionId).filter((a) => a.id !== drag.id);
+  /** `dropped` = let go on a row or a section; else (in a gap, or with Esc) it only moves within its own section. */
+  const finishDrag = (dropped: boolean) => {
+    if (drag && drop && drop.id !== drag.id && (dropped || drop.sectionId === drag.sectionId)) {
+      const list = sectionActivities(data, drop.sectionId).filter((a) => a.id !== drag.id);
       const at = list.findIndex((a) => a.id === drop.id);
-      if (at >= 0) move(drag.id, at + (drop.after ? 1 : 0));
+      const index = at < 0 ? undefined : at + (drop.after ? 1 : 0);
+      if (drop.sectionId === drag.sectionId) {
+        if (index !== undefined) move(drag.id, index);
+      } else {
+        mutate((d) => void moveActivityTo(d, drag.id, drop.sectionId, index));
+        toast({ kind: 'success', title: `${data.activities.find((a) => a.id === drag.id)?.name} is in ${sectionLabel(data, drop.sectionId)} now`, body: 'What you logged for it moved along.' });
+      }
     }
     setDrag(null);
     setDrop(null);
   };
+  /** Letting go here puts the dragged activity at the end of the section. */
+  const dropAtEnd = (sectionId: string) => ({
+    onDragOver: (e: DragEvent) => {
+      if (!drag || !dropSections.has(sectionId)) return;
+      e.preventDefault();
+      if (drop?.sectionId !== sectionId || drop.id) setDrop({ sectionId });
+    },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      finishDrag(true);
+    },
+  });
 
   const deleteActivity = async (id: string, name: string) => {
     const n = countEntries(data, (a) => a === id);
@@ -253,7 +279,7 @@ function SectionsManager() {
     const pos = siblings.findIndex((s) => s.id === sec.id);
     return (
       <div className={depth ? 'sub-section' : ''} key={sec.id} style={depth ? { ['--sub-color' as any]: sec.color } : undefined}>
-        <div className="row between" style={{ marginBottom: 8 }}>
+        <div className={`row between sec-head ${drag && drop?.sectionId === sec.id && !drop.id ? 'drop-into' : ''}`} style={{ marginBottom: 8 }} {...dropAtEnd(sec.id)}>
           <div className="row" style={{ minWidth: 0 }}>
             {depth > 0 && (
               <div className="order-ctl">
@@ -289,6 +315,11 @@ function SectionsManager() {
               <FolderPlus size={15} />
             </button>
             {!sec.builtIn && (
+              <button className="icon-btn" title="Move into another section" aria-label={`Move section ${sec.name}`} onClick={() => setMoving({ what: 'section', id: sec.id })}>
+                <ArrowRightLeft size={15} />
+              </button>
+            )}
+            {!sec.builtIn && (
               <button className="icon-btn" title="Delete section" aria-label={`Delete section ${sec.name}`} onClick={() => deleteSection(sec)}>
                 <Trash2 size={15} />
               </button>
@@ -305,20 +336,20 @@ function SectionsManager() {
               e.dataTransfer.setData('text/plain', a.id);
             }}
             onDragOver={(e) => {
-              if (!drag || drag.sectionId !== sec.id) return;
+              if (!drag || (drag.sectionId !== sec.id && !dropSections.has(sec.id))) return;
               e.preventDefault();
               const r = e.currentTarget.getBoundingClientRect();
               const after = e.clientY > r.top + r.height / 2;
-              if (drop?.id !== a.id || drop.after !== after) setDrop({ id: a.id, after });
+              if (drop?.id !== a.id || drop.after !== after) setDrop({ sectionId: sec.id, id: a.id, after });
             }}
             onDrop={(e) => {
               e.preventDefault();
-              finishDrag();
+              finishDrag(true);
             }}
-            onDragEnd={finishDrag}
+            onDragEnd={() => finishDrag(false)}
           >
             <div className="order-ctl">
-              <span className="grip" title="Drag to move" onMouseDown={() => setDrag({ id: a.id, sectionId: sec.id })} onMouseUp={() => !drop && setDrag(null)}>
+              <span className="grip" title="Drag to move it, also into another section" onMouseDown={() => setDrag({ id: a.id, sectionId: sec.id })} onMouseUp={() => !drop && setDrag(null)}>
                 <GripVertical size={15} />
               </span>
               <div className="arrows">
@@ -356,6 +387,9 @@ function SectionsManager() {
               />
             </div>
             <PlaceButton activity={a} />
+            <button className="icon-btn" title="Move to another section" aria-label={`Move ${a.name} to another section`} onClick={() => setMoving({ what: 'activity', id: a.id })}>
+              <ArrowRightLeft size={14} />
+            </button>
             {!a.key && (
               <button
                 className="icon-btn"
@@ -371,7 +405,7 @@ function SectionsManager() {
             </button>
           </div>
         ))}
-        <div className="row" style={{ marginTop: 10 }}>
+        <div className="row" style={{ marginTop: 10 }} {...dropAtEnd(sec.id)}>
           <input
             className="input"
             style={{ height: 32 }}
@@ -405,6 +439,7 @@ function SectionsManager() {
         ))}
       </div>
       {adding && <NewSectionModal parentId={adding.parentId} onClose={() => setAdding(null)} />}
+      {moving && <MoveToSectionModal item={moving} onClose={() => setMoving(null)} />}
     </>
   );
 }
@@ -493,7 +528,10 @@ function UpdatesCard({ version }: { version: string }) {
         <div>
           <div style={{ fontWeight: 600 }}>RL Journal NewPath {version}</div>
           <div className="muted small" style={{ marginTop: 2 }}>
-            {status}
+            {status}{' '}
+            <button className="link-btn" onClick={() => useStore.getState().navigate({ name: 'updates' })}>
+              See what changed in each update
+            </button>
           </div>
         </div>
         {action}
@@ -746,23 +784,7 @@ export function SettingsPage() {
               </h2>
             </div>
             <div className="card">
-              <Toggle
-                title="End days yourself"
-                desc={
-                  settings.endDayManually
-                    ? 'Games are logged to the current day until you press End day (in the sidebar or on the day), so a session that goes past midnight stays on the day it started. A day left open for a whole extra day ends by itself.'
-                    : 'Off: a new day starts at midnight.'
-                }
-                on={settings.endDayManually}
-                onChange={(v) =>
-                  mutate((d) => {
-                    d.settings.endDayManually = v;
-                    // Start from today when it's switched on.
-                    if (v) d.settings.openDay = todayISO();
-                    delete d.settings.endedDay;
-                  })
-                }
-              />
+              <DayEndSetting />
               <Toggle
                 title="Track wins and losses for auto-logged games"
                 desc="Ranked, casual and all other modes. Off: only the number of games is logged."

@@ -1,6 +1,6 @@
 // 1.28.1: the extra buttons of the GameSir Tarantula 8K on Linux, read from the controller's own USB channel.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { extraButtons, findExtraPads, hasButtonChannel, PadExtraReader, type PadIo } from '../src/main/padExtra';
+import { extraButtons, findExtraPads, findHidraw, hasButtonChannel, PadExtraReader, type PadIo } from '../src/main/padExtra';
 import { buttonLabel, cleanCombo, heldButtons, PAD_EXTRA, PadChords, padComboLabel, PadRecorder, type PadExtraInfo } from '../src/shared/pad';
 
 const { L4, R4, C1, C2, C3, C4, T1, T2, T3, M, Share } = PAD_EXTRA;
@@ -33,6 +33,10 @@ class FakeIo implements PadIo {
     const d = this.devices.get(name)!;
     return file === 'uevent' ? Buffer.from(`DRIVER=hid-generic\nHID_ID=0003:${(d.vendor ?? '3537').padStart(8, '0').toUpperCase()}:${d.product.padStart(8, '0').toUpperCase()}\nHID_NAME=x\n`) : d.descriptor;
   };
+  find = findHidraw(
+    () => this.list(),
+    (name, file) => this.info(name, file),
+  );
   open = (name: string) => {
     if (this.devices.get(name)!.denied) throw denied();
     const fd = 100 + this.opened.push(name);

@@ -107,7 +107,7 @@ export function PadInput(props: { action: PadAction; value: number[]; onChange: 
   );
 }
 
-/** What to do when the extra buttons of a GameSir Tarantula 8K can't be read (Linux). */
+/** What to do when the extra buttons of a GameSir Tarantula 8K can't be read. */
 function ExtraButtonsHint({ state }: { state: PadExtraState }) {
   const [copied, setCopied] = useState(false);
   if (state === 'other-mode') {
@@ -118,6 +118,13 @@ function ExtraButtonsHint({ state }: { state: PadExtraState }) {
     );
   }
   if (state !== 'denied') return null;
+  if (window.rlj.platform !== 'linux') {
+    return (
+      <div className="tiny muted pad-hint">
+        Another program is using this GameSir&rsquo;s extra buttons (C1&ndash;C4, T1&ndash;T3, L4, R4). Close GameSir&rsquo;s own app, then try again.
+      </div>
+    );
+  }
   return (
     <div className="tiny muted pad-hint">
       This GameSir&rsquo;s extra buttons (C1&ndash;C4, T1&ndash;T3, L4, R4) need permission first. Run this once in a terminal, then unplug the controller and plug it back in:

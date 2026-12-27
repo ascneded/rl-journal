@@ -1827,7 +1827,7 @@ pre.code {
 .settings-list .act-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -5734,3 +5734,81 @@ button.place-chip:hover {
 .mvp-pop .mvp-stats { justify-content: center; margin-top: 8px; font-size: 16px; }
 .mvp-pop-points { margin-top: 8px; font-size: 18px; font-weight: 700; color: #ffcf4a; }
 .mvp-pop-total { margin: 10px 0 22px; color: #b6bec7; }
+
+/* ---- Updates page (1.51) ---- */
+.upd-about {
+  margin: 0 0 14px;
+  max-width: 720px;
+}
+
+.upd-day {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.upd-date {
+  padding-top: 13px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.upd-card {
+  padding: 2px 16px;
+}
+
+.upd-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.upd-row + .upd-row {
+  border-top: 1px solid var(--border);
+}
+
+.upd-version {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.upd-row ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.upd-row li + li {
+  margin-top: 3px;
+}
+
+/* ---- Moving trainings between sections (1.51) ---- */
+.sec-head {
+  border-radius: 8px;
+}
+
+.sec-head.drop-into {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+
+.btn.move-target {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}

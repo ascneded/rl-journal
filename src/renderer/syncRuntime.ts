@@ -1,18 +1,22 @@
 // Wires the live game connection and app updates into the store.
 import type { AppNotification, LocalPlayer, MainSettings } from '../shared/model';
-import { fmtCount, fullMinutes, isCount, isEnded, type TimerCompletion, type TimerStart, type TimerState } from '../shared/timer';
+import { fmtCount, isCount, isEnded, type TimerCompletion, type TimerStart, type TimerState } from '../shared/timer';
 import { applyLiveMatch, notify } from './lib/sync';
 import {
   activityById,
   addRoutineTime,
   addToDay,
+  autoEndDay,
   completeRoutineItem,
+  dayForDate,
   dayNumber,
+  dueDay,
   ensureSyncDay,
   findDayRoutine,
   findSeason,
   itemKind,
   fmtItemValue,
+  keepRoutineClock,
   nextRoutineItem,
   routineItemState,
   routineItemStates,
@@ -25,9 +29,9 @@ import { recognize, recognizeMatch } from './lib/recognize';
 import { currentDate } from './lib/journal';
 import { shortcutLabel } from './lib/shortcut';
 import type { AppData } from '../shared/model';
-import { moreOfPrevious, skippableTimer, skipRoutineItemNow, startRoutineItemTimer, type RoutineItemRef } from './lib/routineTimer';
+import { clockLabel, moreOfPrevious, skippableTimer, skipRoutineItemNow, startRoutineItemTimer, type RoutineItemRef } from './lib/routineTimer';
 import { fmtMinutes } from './lib/format';
-import { todayISO } from './lib/dates';
+import { formatDate, todayISO } from './lib/dates';
 import { playChime } from './lib/sound';
 import { flushSave, useStore } from './store';
 import { startMaps } from './mapsRuntime';
@@ -56,9 +60,11 @@ export function startSyncRuntime() {
   started = true;
   // Before liveReady(): the main process then sends any timer that finished while the app was loading.
   startTimers();
-  // "End days yourself": the first time, the current day is today.
+  // Days that don't end at midnight: move on if the open day is over; the first time, the current day is today.
   const s0 = useStore.getState().data.settings;
-  if (s0.endDayManually && !s0.openDay) useStore.getState().mutate((d) => void (d.settings.openDay = todayISO()));
+  dayClockTick();
+  if (s0.endDayManually && !useStore.getState().data.settings.openDay) useStore.getState().mutate((d) => void (d.settings.openDay = todayISO()));
+  setInterval(() => dayClockTick(), 15_000);
 
   window.rlj.onLiveStatus((s) => {
     useStore.setState({ liveStatus: s });
@@ -178,6 +184,24 @@ function startLeaderboard() {
   void window.rlj.leaderboardGet().then((leaderboard) => leaderboard && useStore.setState({ leaderboard }));
 }
 
+/** "At a set time": the day ends by itself, also when the app was closed or the computer asleep at that time. */
+export function dayClockTick(now = new Date()) {
+  const { data, mutate, toast } = useStore.getState();
+  if (!dueDay(data.settings, now)) return;
+  const before = data.settings.openDay;
+  mutate((d) => void autoEndDay(d, now));
+  const { data: after } = useStore.getState();
+  const date = after.settings.openDay!;
+  const hit = dayForDate(after, date);
+  if (!before || !hit) return;
+  toast({
+    kind: 'info',
+    title: `New day: Day ${dayNumber(hit.season, hit.day)}`,
+    body: `${formatDate(before, { weekday: 'long', month: 'short', day: 'numeric' })} ended by itself. Games now go to ${formatDate(date, { weekday: 'long', month: 'short', day: 'numeric' })}.`,
+    view: { name: 'day', seasonId: hit.season.id, dayId: hit.day.id },
+  });
+}
+
 /** Log a finished timer to the day it was started on. */
 /** Timers already logged (by id), so a completion delivered twice never adds its time twice. */
 const loggedTimers = new Set<string>();
@@ -229,6 +253,8 @@ export function logTimer(c: TimerCompletion) {
       else addToDay(day, { activityId: t.activityId, measure: 'time', minutes: c.minutes, note: t.note }, d.settings.splitAccounts, { by });
     }
     if (dr && item) {
+      // Stopped before its time was up: its clock goes on from here when the routine comes back to it.
+      if (!count && !t.extra && c.elapsedMs) keepRoutineClock(day, dr.id, item.id, { elapsedMs: c.elapsedMs, durationMs: t.durationMs, logged: (t.resume?.loggedMinutes ?? 0) + c.minutes });
       const st = routineItemState(day, item.id);
       toGo = st.remaining;
       const n = nextRoutineItem(day, dr);
@@ -246,7 +272,7 @@ export function logTimer(c: TimerCompletion) {
         nextLabel =
           kind === 'amount'
             ? `${fmtItemValue(n, left)} ${name}, on the overlay: press ✓ when done`
-            : `${name} (${kind === 'stopwatch' ? 'stopwatch' : fmtMinutes(left)}) is ready: press ▶ to start`;
+            : `${name} (${kind === 'stopwatch' ? 'stopwatch' : clockLabel(day, n) || fmtMinutes(left)}) is ready: press ▶ to start`;
       }
     }
     where = `${seasonLabel(season)}, Day ${dayNumber(season, day)}`;
@@ -315,7 +341,7 @@ export function timerEnded(t: TimerState) {
     return;
   }
   const key = data.settings.timerFinishHotkey;
-  const title = `Time’s up: ${fmtMinutes(fullMinutes(t))} ${t.activityName}`;
+  const title = `Time’s up: ${fmtMinutes(t.durationMs / 60_000)} ${t.activityName}`;
   const body = `Press ✓ on the overlay${key ? ` (or ${shortcutLabel(key)})` : ''} or Done in the app to log it.`;
   toast({ kind: 'success', title, body, view: { name: 'day', seasonId: t.seasonId, dayId: t.dayId } });
   if (fresh && data.settings.systemNotifications) window.rlj.notify({ title, body, timer: true });
@@ -401,7 +427,7 @@ function startUpdates() {
       d.settings.lastRunVersion = version;
     });
     if (prev && prev !== version) {
-      toast({ kind: 'success', title: `Updated to version ${version}`, body: 'RL Journal NewPath installed the latest update. Your journal was kept.' });
+      toast({ kind: 'success', title: `Updated to version ${version}`, body: 'Your journal was kept. Click to see what’s new.', view: { name: 'updates' } });
       if (data.settings.systemNotifications) window.rlj.notify({ title: 'RL Journal NewPath updated', body: `Now on version ${version}.` });
     }
   });

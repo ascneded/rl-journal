@@ -51,7 +51,7 @@ describe('ready and finished timers in the timer service', () => {
     expect(done).toHaveLength(0);
     svc.control('finish', 'overlay');
     expect(svc.get()).toBeNull();
-    expect(done).toEqual([{ timer: ended, minutes: 2, early: false }]);
+    expect(done).toEqual([{ timer: ended, minutes: 2, early: false, elapsedMs: 120_000 }]);
     vi.useRealTimers();
   });
 
@@ -135,7 +135,7 @@ describe('count timers in the timer service', () => {
     expect(svc.get()!.startedAt).not.toBeNull();
     expect(svc.control('finish', 'overlay')).toBeNull();
     expect(svc.get()).toBeNull();
-    expect(done).toEqual([{ timer: t, minutes: 0, early: false }]);
+    expect(done).toMatchObject([{ timer: t, minutes: 0, early: false }]);
     expect(states.at(-1)).toBeNull();
     vi.useRealTimers();
   });

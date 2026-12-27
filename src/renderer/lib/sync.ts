@@ -5,7 +5,7 @@ import { playlistInfo } from '../../shared/playlists';
 import { isoFromTimestamp } from './dates';
 import { uid } from './format';
 import { friendById, friendRecord, newMatchFriends, playedText, realId, versusText } from './friends';
-import { addToDay, currentDate, dayNumber, ensureSyncDay, findOrCreateActivity, gamesSection, SECTION_COLORS, seasonLabel } from './journal';
+import { addToDay, autoEndDay, currentDate, dayNumber, ensureSyncDay, findOrCreateActivity, gamesSection, SECTION_COLORS, seasonLabel } from './journal';
 
 export interface SyncOutcome {
   logged: boolean;
@@ -151,7 +151,9 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
   const trackResults = info.honorDuel ? settings.trackResultsHonorDuel : settings.trackResultsGames;
   if (!trackResults) outcome = 'unknown';
 
-  // The current day: with "End days yourself" a game after midnight still goes to the day that's open.
+  // The current day: a game after midnight still goes to the day that's open (unless days end at midnight).
+  // (Days that end at a set time: this game may be the first one after it.)
+  autoEndDay(data, new Date(result.endedAt));
   const played = isoFromTimestamp(result.endedAt);
   const date = currentDate(settings, played);
   if (settings.endDayManually) settings.openDay = date;

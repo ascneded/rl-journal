@@ -993,3 +993,11 @@
 [data-theme='aurora'] .place-map.on {
   border-color: var(--blue);
 }
+
+/* The menu fits without scrolling in a normal window (1.51: one more page). */
+@media (max-height: 940px) {
+  [data-theme='aurora'] .nav .nav-item {
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+}

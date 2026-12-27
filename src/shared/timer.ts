@@ -33,6 +33,15 @@ export interface TimerStart {
   after?: { itemId: string; name: string };
   /** More time for a routine item that's already done: added to that item. */
   extra?: boolean;
+  /** Back to a training that was skipped or stopped early: the clock goes on from where it was. */
+  resume?: TimerResume;
+}
+
+export interface TimerResume {
+  /** Where the clock was. */
+  elapsedMs: number;
+  /** Minutes of that which are logged already (only the rest is logged at the end). */
+  loggedMinutes: number;
 }
 
 export interface TimerState extends TimerStart {
@@ -56,8 +65,11 @@ export interface TimerState extends TimerStart {
 /** Sent to the app when a timer ends (or is finished early) so it can be logged. */
 export interface TimerCompletion {
   timer: TimerState;
+  /** Minutes to log (without what was logged before it was resumed). */
   minutes: number;
   early: boolean;
+  /** Where the clock was when it ended. */
+  elapsedMs?: number;
 }
 
 export type TimerAction = 'pause' | 'resume' | 'toggle' | 'finish' | 'cancel' | 'add1' | 'add5' | 'add10';
@@ -107,7 +119,7 @@ export function isReady(t: TimerState | null | undefined) {
 
 /** Started while Rocket League was in the background: nothing counted yet, it starts when you're in the game. */
 export function isWaitingForGame(t: TimerState | null | undefined) {
-  return !!t && t.pausedBy === 'away' && t.startedAt === null && t.accumulatedMs === 0;
+  return !!t && t.pausedBy === 'away' && t.startedAt === null && t.accumulatedMs === (t.resume?.elapsedMs ?? 0);
 }
 
 /** A countdown that reached 0 and waits for done. */
@@ -126,9 +138,12 @@ export function resumeTimer(t: TimerState, now = Date.now()): TimerState {
   return { ...rest, startedAt: now };
 }
 
-/** Minutes a countdown logs when it ran to the end (its full length). */
+/** Minutes to log, without the part that was logged before the timer was resumed. */
+const notLoggedYet = (t: TimerState, minutes: number) => Math.max(0, Math.round((minutes - (t.resume?.loggedMinutes ?? 0)) * 100) / 100);
+
+/** Minutes a countdown logs when it ran to the end (its full length; a resumed one: what isn't logged yet). */
 export function fullMinutes(t: TimerState) {
-  return Math.round((t.durationMs / 60000) * 100) / 100;
+  return notLoggedYet(t, t.durationMs / 60000);
 }
 
 /** 5:07 · 12:30 · 1:02:03 */
@@ -145,7 +160,7 @@ export function fmtClock(ms: number) {
 export function earlyMinutes(t: TimerState, now = Date.now()) {
   const ms = elapsedMs(t, now);
   if (ms < 30_000) return 0;
-  return Math.max(1, Math.round(ms / 60_000));
+  return notLoggedYet(t, Math.max(1, Math.round(ms / 60_000)));
 }
 
 /** Adding time to a countdown: +1, +5 or +10 minutes. */

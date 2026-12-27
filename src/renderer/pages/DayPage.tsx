@@ -33,7 +33,7 @@ import { confirmDialog, EmptyState, Modal } from '../components/ui';
 import { DayRoutines, StartRoutineModal } from '../components/DayRoutines';
 import { RunningTimerCard } from '../components/TimerPill';
 import { NextRankBar } from '../components/NextRankBar';
-import { endCurrentDay, MoveEntryModal, reopenEndedDay } from '../components/DayTools';
+import { endCurrentDay, MoveEntryModal, reopenEndedDay, untilDayEnds } from '../components/DayTools';
 import { EntryDetails, entryMatches, looksNotStarted } from '../components/EntryDetails';
 import type { Account, Entry, EntrySort, MatchRecord, MatchSort } from '../../shared/model';
 
@@ -77,7 +77,7 @@ export function DayPage({ seasonId, dayId }: { seasonId: string; dayId: string }
   const idx = season.days.findIndex((d) => d.id === day.id);
   const prev = season.days[idx - 1];
   const next = season.days[idx + 1];
-  // The current day (games are logged to it). With "End days yourself" it can still be yesterday after midnight.
+  // The current day (games are logged to it). It can still be yesterday after midnight (Settings: when a day ends).
   const calendarToday = todayISO();
   const isCurrent = season.status === 'active' && day.date === currentDate(data.settings, calendarToday);
   const endable = isCurrent && canEndDay(data.settings, calendarToday);
@@ -184,7 +184,7 @@ export function DayPage({ seasonId, dayId }: { seasonId: string; dayId: string }
           <div className="row" style={{ gap: 12 }}>
             <h1>Day {dayNumber(season, day)}</h1>
             {isCurrent && (
-              <span className="badge blue" title={data.settings.endDayManually ? 'Games are logged to this day until you end it' : undefined}>
+              <span className="badge blue" title={data.settings.endDayManually ? `Games are logged to this day ${untilDayEnds(data.settings)}` : undefined}>
                 {day.date === calendarToday ? 'Today' : 'Current day'}
               </span>
             )}

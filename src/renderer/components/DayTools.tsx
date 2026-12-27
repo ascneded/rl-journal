@@ -1,10 +1,11 @@
-// Ending the current day ("End days yourself") and moving an entry to another day.
+// Ending the current day and moving an entry to another day.
 import { useState } from 'react';
 import { useStore } from '../store';
 import {
   activityById,
   canEndDay,
   currentDate,
+  dayEndMode,
   dayForDate,
   dayNumber,
   endDay,
@@ -19,9 +20,20 @@ import {
 import { addDays, formatDate, todayISO } from '../lib/dates';
 import { fmtMinutes, fmtNum } from '../lib/format';
 import { confirmDialog, Field, Modal, NumberInput } from './ui';
-import type { Day, Entry, MatchRecord, Season } from '../../shared/model';
+import type { Day, Entry, MatchRecord, Season, Settings } from '../../shared/model';
 
 const longDate = (iso: string) => formatDate(iso, { weekday: 'long', month: 'short', day: 'numeric' });
+
+/** "6:00 AM" / "06:00", the way this computer writes times. */
+export function dayEndTimeLabel(time: string) {
+  const [h, m] = time.split(':').map(Number);
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+/** Games go to the current day "until you end it" / "until it ends at 6:00 AM". */
+export function untilDayEnds(settings: Settings) {
+  return dayEndMode(settings) === 'time' ? `until it ends at ${dayEndTimeLabel(settings.dayEndTime!)}` : 'until you end it';
+}
 
 /** Ask, then end the current day: games after that go to the next day. */
 export async function endCurrentDay() {

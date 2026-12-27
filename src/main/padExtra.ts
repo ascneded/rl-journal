@@ -1,15 +1,17 @@
-// Linux: the extra buttons of the GameSir Tarantula 8K (L4, R4, C1-C4, T1-T3, M, Share). Linux's gamepad driver
-// doesn't report them, so the app window never sees them. In PC mode the controller also sends all its buttons on a
-// USB channel of its own (hidraw); that one is read here, only while it's needed: a timer runs and a shortcut uses one
-// of these buttons, or a shortcut is being recorded. Nothing is changed on the controller.
+// The extra buttons of the GameSir Tarantula 8K (L4, R4, C1-C4, T1-T3, M, Share). They aren't part of what Windows and
+// Linux see as a gamepad, so the app window never gets them. In PC mode the controller also sends all its buttons on a
+// USB channel of its own; that one is read here, only while it's needed: a timer runs and a shortcut uses one of these
+// buttons, or a shortcut is being recorded. Nothing is changed on the controller. Linux: hidraw (this file). Windows:
+// padExtraWin.ts.
 //
 // The report's layout and the keep-alive come from the Deadband project (github.com/broroeror/deadband, MIT):
 //   every 0.5 s:  0f f2 00 ...  (64 bytes) keeps the reports coming; GameSir's own app does the same
 //   report 0x12:  byte 60 = Home 01, Share 02, L4 08, R4 10, M 20; byte 61 = C1-C4 01-08, T1-T3 10-40
-// Reading it needs permission (a udev rule, see PAD_RULE_COMMAND), which Deadband's install also sets up.
+// On Linux, reading it needs permission (a udev rule, see PAD_RULE_COMMAND), which Deadband's install also sets up.
 import fs from 'node:fs';
 import path from 'node:path';
 import { PAD_EXTRA, type PadExtraInfo, type PadExtraState } from '../shared/pad';
+import { windowsPadIo } from './padExtraWin';
 
 const GAMESIR = 0x3537;
 /** The Tarantula 8K in PC mode (10ff: newer units). */
@@ -59,12 +61,17 @@ export function hasButtonChannel(descriptor: Uint8Array): boolean {
   return false;
 }
 
-/** The files this needs; replaced in tests. */
+/** A Tarantula that's connected: the channel to read, or the controller being in its other mode. */
+export interface FoundPad {
+  name: string;
+  product: number;
+  pcMode: boolean;
+}
+
+/** What talks to the controller; replaced in tests. */
 export interface PadIo {
-  /** Names in /sys/class/hidraw ("hidraw3"). */
-  list(): string[];
-  /** A file of the device in sysfs ("uevent", "report_descriptor"). */
-  info(name: string, file: string): Buffer;
+  /** GameSir devices: all that aren't in PC mode, and the button channel of those that are. */
+  find(pcMode: (product: number) => boolean): FoundPad[];
   open(name: string): number;
   /** One report, or 0 when there's none waiting. Throws when the controller is gone. */
   read(fd: number, buffer: Buffer): number;
@@ -72,15 +79,36 @@ export interface PadIo {
   close(fd: number): void;
 }
 
-const realIo: PadIo = {
-  list: () => {
-    try {
-      return fs.readdirSync('/sys/class/hidraw');
-    } catch {
-      return [];
+/** Linux: the devices in /sys/class/hidraw ("hidraw3") and their files ("uevent", "report_descriptor"). */
+export function findHidraw(list: () => string[], info: (name: string, file: string) => Buffer): PadIo['find'] {
+  return (pcMode) => {
+    const out: FoundPad[] = [];
+    for (const name of list()) {
+      try {
+        const id = /^HID_ID=[0-9a-f]+:([0-9a-f]+):([0-9a-f]+)/im.exec(info(name, 'uevent').toString('utf8'));
+        if (!id || parseInt(id[1], 16) !== GAMESIR) continue;
+        const product = parseInt(id[2], 16);
+        const pc = pcMode(product);
+        if (!pc || hasButtonChannel(info(name, 'report_descriptor'))) out.push({ name, product, pcMode: pc });
+      } catch {
+        // unplugged meanwhile
+      }
     }
-  },
-  info: (name, file) => fs.readFileSync(path.join('/sys/class/hidraw', name, 'device', file)),
+    return out;
+  };
+}
+
+const linuxIo: PadIo = {
+  find: findHidraw(
+    () => {
+      try {
+        return fs.readdirSync('/sys/class/hidraw');
+      } catch {
+        return [];
+      }
+    },
+    (name, file) => fs.readFileSync(path.join('/sys/class/hidraw', name, 'device', file)),
+  ),
   open: (name) => fs.openSync(path.join('/dev', name), fs.constants.O_RDWR | fs.constants.O_NONBLOCK),
   read: (fd, buffer) => {
     try {
@@ -95,21 +123,22 @@ const realIo: PadIo = {
   close: (fd) => fs.closeSync(fd),
 };
 
-/** The Tarantulas connected now: the channel to read, or the controller being in its other mode. */
-export function findExtraPads(io: PadIo = realIo): { name: string; product: number; pcMode: boolean }[] {
-  const out: { name: string; product: number; pcMode: boolean }[] = [];
-  for (const name of io.list()) {
-    try {
-      const id = /^HID_ID=[0-9a-f]+:([0-9a-f]+):([0-9a-f]+)/im.exec(io.info(name, 'uevent').toString('utf8'));
-      if (!id || parseInt(id[1], 16) !== GAMESIR) continue;
-      const product = parseInt(id[2], 16);
-      const pcMode = PC_MODE.includes(product);
-      if ((pcMode && hasButtonChannel(io.info(name, 'report_descriptor'))) || OTHER_MODE.includes(product)) out.push({ name, product, pcMode });
-    } catch {
-      // unplugged meanwhile
-    }
+const inPcMode = (product: number) => PC_MODE.includes(product);
+
+/** Other GameSir controllers don't have these buttons. */
+const isTarantula = (p: FoundPad) => p.pcMode || OTHER_MODE.includes(p.product);
+
+/** The Tarantulas connected now. */
+export const findExtraPads = (io: PadIo): FoundPad[] => io.find(inPcMode).filter(isTarantula);
+
+/** This computer's way to the controller, or null when there is none. */
+export function systemPadIo(log: (...args: unknown[]) => void): PadIo | null {
+  try {
+    if (process.platform === 'win32') return windowsPadIo();
+  } catch (err) {
+    log('controller extra buttons unavailable', String((err as Error)?.message ?? err));
   }
-  return out;
+  return process.platform === 'linux' ? linuxIo : null;
 }
 
 interface OpenPad {
@@ -137,7 +166,7 @@ export class PadExtraReader {
   constructor(
     private onChange: (info: PadExtraInfo) => void,
     private log: (...args: unknown[]) => void,
-    private io: PadIo = realIo,
+    private io: PadIo,
   ) {}
 
   info(): PadExtraInfo {
@@ -161,7 +190,8 @@ export class PadExtraReader {
 
   /** Finds controllers: at the start, plugged in later, and back after they switched profile or mode. */
   look() {
-    const found = findExtraPads(this.io);
+    const all = this.io.find(inPcMode);
+    const found = all.filter(isTarantula);
     let denied = false;
     for (const f of found) {
       if (!f.pcMode || this.pads.some((p) => p.name === f.name)) continue;
@@ -172,8 +202,9 @@ export class PadExtraReader {
       }
     }
     const state = this.pads.length ? 'open' : denied ? 'denied' : found.length ? 'other-mode' : 'none';
-    const products = [...new Set(found.map((f) => f.product.toString(16)))].join(' ');
-    if (state !== 'none' && this.logged !== `${state} ${products}`) {
+    // For the log: also a GameSir controller that isn't one of these.
+    const products = [...new Set(all.map((f) => f.product.toString(16)))].join(' ');
+    if (products && this.logged !== `${state} ${products}`) {
       this.logged = `${state} ${products}`;
       this.log('controller extra buttons', { state, products });
     }

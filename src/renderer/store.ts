@@ -26,6 +26,7 @@ export type View =
   | { name: 'player'; player: string }
   | { name: 'accounts' }
   | { name: 'settings'; tab?: SettingsTab }
+  | { name: 'updates' }
   | { name: 'about' };
 
 export interface Toast {

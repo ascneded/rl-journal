@@ -14,7 +14,7 @@ import { isAddTime, isCount, isEnded, isReady, isRunning, type TimerAction, type
 import { TimerService } from './timer';
 import { createForegroundReader, inGame, type Foreground, type ForegroundReader } from './gameFocus';
 import { AwayPauser, type Where } from '../shared/awayPause';
-import { PadExtraReader } from './padExtra';
+import { PadExtraReader, systemPadIo } from './padExtra';
 import { PAD_ACTIONS, type PadAction } from '../shared/pad';
 import { OverlayManager, rocketLeagueRunning } from './overlay';
 import { browserSignIn, Leaderboard, type LbFile } from './leaderboard';
@@ -223,8 +223,16 @@ function padCommand(action: PadAction) {
   void timerCommand('finish', 'controller');
 }
 
-// Linux: buttons the app window can't see (GameSir Tarantula 8K), read while the window asks for them.
-const padExtra = process.platform === 'linux' ? new PadExtraReader((info) => send('pad:extra', info), log) : null;
+// Buttons the app window can't see (GameSir Tarantula 8K), read while the window asks for them.
+let padExtra: PadExtraReader | null | undefined;
+/** Made the first time it's needed. */
+function padExtraReader() {
+  if (padExtra === undefined) {
+    const io = systemPadIo(log);
+    padExtra = io && new PadExtraReader((info) => send('pad:extra', info), log, io);
+  }
+  return padExtra;
+}
 
 // Pause while Rocket League isn't the window in front (setting timerPauseAway), checked twice a second while
 // a timer exists. Only the front window's program is looked at.
@@ -891,7 +899,7 @@ function registerIpc() {
   ipcMain.on('pad:press', (_e, action: unknown) => {
     if (PAD_ACTIONS.includes(action as PadAction)) padCommand(action as PadAction);
   });
-  ipcMain.on('pad:extra', (_e, on: unknown) => (on === true ? padExtra?.start() : padExtra?.stop()));
+  ipcMain.on('pad:extra', (_e, on: unknown) => (on === true ? padExtraReader()?.start() : padExtra?.stop()));
   // A controller the app sees (once per controller and run), to tell from main.log what works.
   ipcMain.on('pad:seen', (_e, info: { style?: unknown; mapping?: unknown; name?: unknown }) =>
     log('controller seen', { style: String(info?.style ?? ''), mapping: String(info?.mapping ?? ''), name: String(info?.name ?? '').slice(0, 80) }),

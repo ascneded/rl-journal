@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   ADD_TIME_ACTIONS,
   earlyMinutes,
+  elapsedMs,
   extendTimer,
   fullMinutes,
   isAddTime,
@@ -72,17 +73,21 @@ export class TimerService {
       const minutes = isEnded(waiting) ? fullMinutes(waiting) : earlyMinutes(waiting, now);
       log('timer logged before a new one', { activity: waiting.activityName });
       this.timer = null;
-      if (minutes > 0) this.events.onComplete({ timer: waiting, minutes, early: !isEnded(waiting) });
+      if (minutes > 0) this.events.onComplete({ timer: waiting, minutes, early: !isEnded(waiting), elapsedMs: elapsedMs(waiting, now) });
     }
-    const { paused, elapsedMs, ...rest } = input;
+    const { paused, elapsedMs: already, resume, ...rest } = input;
     const ready = !!paused && input.mode !== 'count';
+    const durationMs = input.mode === 'up' || input.mode === 'count' ? 0 : Math.max(1000, Math.round(input.durationMs));
+    // Back to a training that was left halfway: from where its clock was (a countdown always has something left).
+    const from = resume && input.mode !== 'count' ? Math.max(0, Math.min(Math.round(resume.elapsedMs), durationMs ? durationMs - 1000 : Infinity)) : null;
     this.timer = {
       ...rest,
-      durationMs: input.mode === 'up' || input.mode === 'count' ? 0 : Math.max(1000, Math.round(input.durationMs)),
+      durationMs,
       id: `${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       startedAt: ready ? null : now,
-      accumulatedMs: input.mode === 'up' ? Math.max(0, Math.round(elapsedMs ?? 0)) : 0,
+      accumulatedMs: from ?? (input.mode === 'up' ? Math.max(0, Math.round(already ?? 0)) : 0),
       createdAt: now,
+      ...(resume && from !== null ? { resume: { elapsedMs: from, loggedMinutes: Math.max(0, resume.loggedMinutes) } } : {}),
       ...(ready ? { ready: true } : {}),
     };
     log('timer started', {
@@ -90,6 +95,7 @@ export class TimerService {
       mode: input.mode ?? 'down',
       ...(input.mode === 'count' ? { amount: input.amount } : { minutes: Math.round(input.durationMs / 60000) }),
       ...(ready ? { ready: true } : {}),
+      ...(from !== null ? { fromSeconds: Math.round(from / 1000) } : {}),
     });
     this.changed();
     return this.timer;
@@ -140,7 +146,7 @@ export class TimerService {
           // A count ticks its item off; a finished countdown logs its full length.
           this.timer = null;
           this.changed();
-          this.events.onComplete({ timer: t, minutes: isCount(t) ? 0 : fullMinutes(t), early: false });
+          this.events.onComplete({ timer: t, minutes: isCount(t) ? 0 : fullMinutes(t), early: false, elapsedMs: elapsedMs(t, now) });
           return null;
         }
         // Not started yet: there's nothing to log (cancel takes it away).
@@ -149,7 +155,7 @@ export class TimerService {
         const minutes = earlyMinutes(t, now);
         this.timer = null;
         this.changed();
-        if (minutes > 0 || t.routine) this.events.onComplete({ timer: t, minutes, early: true });
+        if (minutes > 0 || t.routine) this.events.onComplete({ timer: t, minutes, early: true, elapsedMs: elapsedMs(t, now) });
         return null;
       }
       case 'cancel':

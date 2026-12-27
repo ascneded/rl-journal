@@ -8,6 +8,7 @@ import { LB_FROM, lbPoints, type LbRow, type LbToday } from '../src/shared/leade
 import { seasonCalendar, seasonSpan } from '../src/shared/rlSeasons';
 import { newMvpWins } from '../src/renderer/lib/leaderboard';
 import { createDefaultData, normalizeData } from '../src/renderer/lib/journal';
+import { formatDate } from '../src/renderer/lib/dates';
 import { LeaderboardTable } from '../src/renderer/pages/LeaderboardPage';
 import { DayView } from '../src/renderer/components/DayBoard';
 import { online, pc, rows, type Online } from './leaderboardOnline';
@@ -140,7 +141,7 @@ describe('the page', () => {
       won: [], total: 1,
     };
     const html = renderToStaticMarkup(createElement(DayView, { day, onOpen: () => undefined }));
-    for (const t of ['Best day so far', 'MVP of Dec 27', '280', '2h 27m', '19 ranked games', '1 ranked game<', 'been the MVP 1 time.']) expect(html).toContain(t);
+    for (const t of ['Best day so far', `MVP of ${formatDate('2026-12-27')}`, '280', '2h 27m', '19 ranked games', '1 ranked game<', 'been the MVP 1 time.']) expect(html).toContain(t);
     expect(html).not.toMatch(/NaN|undefined|Infinity|Decided at/);
     const empty = renderToStaticMarkup(createElement(DayView, { day: { date: '2026-12-27', rows: [], won: [], total: 0 }, onOpen: () => undefined }));
     expect(empty).toContain('Be the first!');

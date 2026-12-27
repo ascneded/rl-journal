@@ -23,7 +23,7 @@ import {
   undoRoutineItem,
 } from '../lib/journal';
 import { fmtMinutes } from '../lib/format';
-import { afterRoutineAdded, skipRoutineItemNow, startRoutineItemTimer } from '../lib/routineTimer';
+import { afterRoutineAdded, clockLabel, skipRoutineItemNow, startRoutineItemTimer } from '../lib/routineTimer';
 import { confirmDialog, Modal, NumberInput } from './ui';
 import { displayMs, fmtClock, isCount, isEnded, isReady, isRunning } from '../../shared/timer';
 import { AddTimeButtons, useTick } from './TimerPill';
@@ -147,6 +147,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
   const skipName = skippable ? activityById(data, dr.items.find((i) => i.id === skippable)?.activityId ?? '')?.name : undefined;
   const skip = () => skippable && void skipRoutineItemNow(ref(skippable));
   const nextKind = next ? itemKind(next) : 'time';
+  const nextClock = next ? clockLabel(day, next) : '';
   const pct = p.total ? (p.done / p.total) * 100 : 0;
   return (
     <div className={`card routine-card ${p.complete ? 'complete' : ''}`}>
@@ -195,6 +196,8 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
           const kind = itemKind(item);
           const st = stateOf(item.id);
           const isLogging = logging?.itemId === item.id && !st.done;
+          // Its timer was left halfway: it goes on from there.
+          const clock = live ? '' : clockLabel(day, item);
           return (
             <div
               key={item.id}
@@ -212,7 +215,11 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
                   {act ? sectionLabel(data, act.sectionId) : ''}
                   {item.note ? ` · ${item.note}` : ''}
                   {st.outside ? <span className="ri-prior"> · {fmtItemValue(item, st.outside)} logged outside the routine</span> : null}
-                  {item.skips && !st.done ? <span className="ri-skipped"> · {st.progress && st.remaining ? `${fmtItemValue(item, st.remaining)} to go` : 'skipped'}, comes back at the end</span> : null}
+                  {item.skips && !st.done && !live ? (
+                    <span className="ri-skipped"> · {clock || (st.progress && st.remaining ? `${fmtItemValue(item, st.remaining)} to go` : 'skipped')}, comes back at the end</span>
+                  ) : clock ? (
+                    <span className="ri-skipped"> · {clock}</span>
+                  ) : null}
                 </div>
               </div>
               {act?.place && !st.done && !isLogging && <PlaceChip activity={act} onLoad={() => prepareTraining(act.id, true)} />}
@@ -274,11 +281,11 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
                     <PenLine size={15} />
                   </button>
                 ) : kind === 'stopwatch' ? (
-                  <button className="icon-btn" title="Start a stopwatch for this" aria-label="Start stopwatch" onClick={() => startRoutineItemTimer(ref(item.id))}>
+                  <button className="icon-btn" title={clock ? `Go on with its stopwatch (${clock})` : 'Start a stopwatch for this'} aria-label="Start stopwatch" onClick={() => startRoutineItemTimer(ref(item.id))}>
                     <Watch size={15} />
                   </button>
                 ) : (
-                  <button className="icon-btn" title={`Start a ${fmtMinutes(st.remaining)} timer for this`} aria-label="Start timer" onClick={() => startRoutineItemTimer(ref(item.id))}>
+                  <button className="icon-btn" title={clock ? `Go on with its timer (${clock})` : `Start a ${fmtMinutes(st.remaining)} timer for this`} aria-label="Start timer" onClick={() => startRoutineItemTimer(ref(item.id))}>
                     <Timer size={15} />
                   </button>
                 ))}
@@ -300,11 +307,11 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
             </>
           ) : nextKind === 'stopwatch' ? (
             <>
-              <Watch size={15} /> {p.done || stateOf(next.id).progress ? 'Continue' : 'Start'}: {nextAct?.name ?? 'next item'} · stopwatch
+              <Watch size={15} /> {p.done || stateOf(next.id).progress ? 'Continue' : 'Start'}: {nextAct?.name ?? 'next item'} · stopwatch{nextClock ? ` ${nextClock}` : ''}
             </>
           ) : (
             <>
-              <Play size={15} /> {p.done || stateOf(next.id).progress ? 'Continue' : 'Start'}: {nextAct?.name ?? 'next item'} · {fmtMinutes(stateOf(next.id).remaining)}
+              <Play size={15} /> {p.done || stateOf(next.id).progress ? 'Continue' : 'Start'}: {nextAct?.name ?? 'next item'} · {nextClock || fmtMinutes(stateOf(next.id).remaining)}
             </>
           )}
         </button>

@@ -64,7 +64,7 @@ declare global {
       hotkeySuspend(on: boolean): Promise<void>;
       padPress(action: PadAction): void;
       padSeen(info: { style: PadStyle; mapping: string; name: string }): void;
-      /** Linux: read the buttons the window can't see (or stop); what's held comes through onPadExtra. */
+      /** Read the buttons the window can't see (or stop); what's held comes through onPadExtra. */
       padExtra(on: boolean): void;
       onPadExtra(cb: (info: PadExtraInfo) => void): () => void;
       awaySupported(): Promise<boolean>;

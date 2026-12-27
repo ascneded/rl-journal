@@ -7,7 +7,9 @@ import {
   findSeason,
   fmtItemValue,
   itemKind,
+  keepRoutineClock,
   nextRoutineItem,
+  routineClock,
   routineItemState,
   routineItemStates,
   sectionById,
@@ -16,7 +18,8 @@ import {
 import { plural } from './format';
 import { confirmDialog } from '../components/ui';
 import { replaceTimerQuestion } from '../components/TimerPill';
-import { earlyMinutes, isCount, isEnded, isReady, logsBeforeNext, MORE_MINUTES, type TimerStart, type TimerState } from '../../shared/timer';
+import { earlyMinutes, elapsedMs, fmtClock, isCount, isEnded, isReady, logsBeforeNext, MORE_MINUTES, type TimerStart, type TimerState } from '../../shared/timer';
+import type { Day, DayRoutineItem } from '../../shared/model';
 import { prepareTraining } from '../mapsRuntime';
 
 export interface RoutineItemRef {
@@ -26,9 +29,16 @@ export interface RoutineItemRef {
   itemId: string;
 }
 
+/** Where an item's timer goes on from: "7:43 left", for a stopwatch "at 7:43". Empty when it starts afresh. */
+export function clockLabel(day: Day, item: DayRoutineItem): string {
+  const c = routineClock(day, item);
+  if (!c) return '';
+  return c.durationMs ? `${fmtClock(c.durationMs - c.elapsedMs)} left` : `at ${fmtClock(c.elapsedMs)}`;
+}
+
 /**
- * Start the timer for a routine item: a countdown for what's left of a 'time' item, a stopwatch for a
- * 'stopwatch' item, and for an 'amount' item a count: the amount waits on the overlay with a done
+ * Start the timer for a routine item: a countdown for what's left of a 'time' item (one that was skipped or
+ * stopped early goes on from where its clock was), a stopwatch for a 'stopwatch' item, and for an 'amount' item a count: the amount waits on the overlay with a done
  * button (no clock). `ask` confirms first if another timer is running. `ready` sets it up without
  * starting it (auto-next): it waits until the user starts it. `more`: `after` = the training that was just done
  * (it can still get 5 more minutes); `extra` = that many more minutes for an item that's already done.
@@ -52,6 +62,7 @@ export async function startRoutineItemTimer(ref: RoutineItemRef, ask = true, rea
   }
   const idx = dr.items.indexOf(item);
   const left = routineItemState(day, item.id).remaining;
+  const clock = more.extra ? null : routineClock(day, item);
   await window.rlj.timerStart({
     activityId: act.id,
     activityName: act.name,
@@ -60,7 +71,8 @@ export async function startRoutineItemTimer(ref: RoutineItemRef, ask = true, rea
     seasonId: ref.seasonId,
     dayId: ref.dayId,
     date: day.date,
-    durationMs: kind === 'time' ? Math.round((more.extra ?? (left || item.minutes)) * 60_000) : 0,
+    durationMs: kind === 'time' ? clock?.durationMs ?? Math.round((more.extra ?? (left || item.minutes)) * 60_000) : 0,
+    ...(clock ? { resume: { elapsedMs: clock.elapsedMs, loggedMinutes: clock.loggedMinutes } } : {}),
     note: item.note,
     mode: kind === 'stopwatch' ? 'up' : kind === 'amount' ? 'count' : 'down',
     ...(kind === 'amount' ? { amount: left || item.amount || 0 } : {}),
@@ -95,7 +107,7 @@ export function skippableTimer(t: TimerState | null): RoutineItemRef | null {
 
 /**
  * Skip the item a routine is on and move on to the next one. It stays to do and comes back once the
- * rest is done. If its timer already ran, that time is logged for it, so only the rest is left then.
+ * rest is done. If its timer already ran, that time is logged for it, and the timer goes on from the same point then.
  */
 export async function skipRoutineItemNow(ref: RoutineItemRef): Promise<boolean> {
   const { data, timer, mutate, toast } = useStore.getState();
@@ -106,13 +118,18 @@ export async function skipRoutineItemNow(ref: RoutineItemRef): Promise<boolean> 
   const own = timer?.routine?.dayRoutineId === dr.id && timer.routine.itemId === item.id ? timer : null;
   if (own && isEnded(own)) return false; // its time is up: it's done, not skipped
   const trained = own && !isCount(own) ? earlyMinutes(own) : 0;
+  const ran = own && !isCount(own) ? { elapsedMs: elapsedMs(own), durationMs: own.durationMs, logged: (own.resume?.loggedMinutes ?? 0) + trained } : null;
   if (own) await window.rlj.timerControl('cancel');
   let next: RoutineItemRef | null = null;
   let nextName = '';
+  let clock = '';
   mutate((d) => {
     const dy = findSeason(d, ref.seasonId)?.days.find((x) => x.id === ref.dayId);
     if (!dy) return;
     const n = skipRoutineItem(dy, dr.id, item.id, trained, own?.mode === 'up' ? 'stopwatch' : 'timer', own?.note);
+    if (ran) keepRoutineClock(dy, dr.id, item.id, ran);
+    const kept = findDayRoutine(dy, dr.id)?.items.find((i) => i.id === item.id);
+    if (kept) clock = clockLabel(dy, kept);
     if (n) {
       next = { ...ref, itemId: n.id };
       nextName = activityById(d, n.activityId)?.name ?? 'next item';
@@ -122,7 +139,7 @@ export async function skipRoutineItemNow(ref: RoutineItemRef): Promise<boolean> 
   toast({
     kind: 'info',
     title: `Skipped ${name}`,
-    body: `${trained ? `Its ${trained}m so far is logged. ` : ''}It comes back when the rest of ${dr.name} is done. Next up: ${nextName}.`,
+    body: `${trained ? `Its ${trained}m so far is logged. ` : ''}It comes back${clock ? ` with ${clock}` : ''} when the rest of ${dr.name} is done. Next up: ${nextName}.`,
   });
   // Like auto-next: the next item is set up, and starts when you start it.
   const nextRef = next as RoutineItemRef | null;

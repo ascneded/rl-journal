@@ -11,13 +11,13 @@ export function suspendPad(on: boolean) {
   syncExtra();
 }
 
-// Linux: buttons the browser doesn't see (main/padExtra.ts). Read while recording, and while a shortcut that has
+// Buttons the browser doesn't see (main/padExtra.ts). Read while recording, and while a shortcut that has
 // one of them can be used.
 let extra: PadExtraInfo = { state: 'off', held: [] };
 let shortcutNeedsExtra = false;
 let extraOn = false;
 function syncExtra() {
-  const want = window.rlj.platform === 'linux' && (suspended || shortcutNeedsExtra);
+  const want = suspended || shortcutNeedsExtra;
   if (want === extraOn) return;
   extraOn = want;
   window.rlj.padExtra(want);
