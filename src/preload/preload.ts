@@ -84,6 +84,7 @@ const api = {
   pressOverlayPrompt: (yes: boolean) => ipcRenderer.invoke('overlay:prompt-press', yes),
   onOverlayPrompt: on('overlay:prompt'),
   onOverlayAnswer: on('overlay:answer'),
+  onOverlayWaiting: on('overlay:waiting'),
   mapsGet: () => ipcRenderer.invoke('maps:get'),
   mapsRefresh: () => ipcRenderer.invoke('maps:refresh'),
   mapsLoad: (id: string, source: string) => ipcRenderer.invoke('maps:load', id, source),

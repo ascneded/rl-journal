@@ -12,12 +12,12 @@ import { scheduleRelaunchAfterWindowsUpdate } from './relaunch';
 import type { LiveMatchResult, MainSettings } from '../shared/model';
 import { isAddTime, isCount, isEnded, isReady, isRunning, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
 import { TimerService } from './timer';
-import { createForegroundReader, inGame, type Foreground, type ForegroundReader } from './gameFocus';
+import { createForegroundReader, createFullscreenReader, inGame, type Foreground, type ForegroundReader } from './gameFocus';
 import { AwayPauser, awayTiming, type Where } from '../shared/awayPause';
 import { PadExtraReader, systemPadIo } from './padExtra';
 import { windowsXInput, XboxReader } from './xinput';
 import { PAD_ACTIONS, type PadAction } from '../shared/pad';
-import { OverlayManager, rocketLeagueRunning } from './overlay';
+import { OverlayManager, rocketLeagueRunning, type GameScreen } from './overlay';
 import { browserSignIn, Leaderboard, type LbFile } from './leaderboard';
 import { LEADERBOARD, leaderboardOn } from '../shared/leaderboard';
 import { playlistInfo } from '../shared/playlists';
@@ -287,6 +287,15 @@ function whereNow(): Where | null {
   }
   return fg === null ? null : fg === 'game' || (fg === 'self' && picker.isOpen()) ? 'game' : 'away';
 }
+let fullscreenReader: (() => boolean) | null | undefined;
+/** How the game is on the screen, for the overlay (only Windows can tell, and only there it matters). */
+function gameScreen(): GameScreen {
+  if (!isWin) return null;
+  if (fullscreenReader === undefined) fullscreenReader = createFullscreenReader(log);
+  if (!fullscreenReader || !readForeground()) return null;
+  if (fullscreenReader()) return 'fullscreen';
+  return whereNow() === 'game' ? 'front' : 'away';
+}
 /** Rocket League is open, but another window is in front (and the pause for that is on). */
 async function gameInBackground() {
   if (!awayOn || whereNow() !== 'away') return false;
@@ -414,6 +423,8 @@ const overlay = new OverlayManager({
   mainWindowFocused: () => !!win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused(),
   gameConnected: () => live.getStatus().state === 'connected',
   getTimer: () => timer.get(),
+  gameScreen,
+  onWaiting: (waiting) => send('overlay:waiting', waiting),
   onClosed: (closed) => {
     send('overlay:closed', closed);
     // A question isn't answered with the shortcuts while the overlay that shows it is closed.

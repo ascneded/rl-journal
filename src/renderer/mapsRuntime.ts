@@ -108,6 +108,8 @@ function onMapsState(s: MapsState) {
 const watch = new FreeplayWatch();
 const follower = new FreeplayFollower();
 let inside = false;
+/** The overlay can't show the question over a full screen game: it waits in the app. */
+let waiting = false;
 
 function updateInside(s: LiveStatus) {
   // Between two maps the game doesn't say yet what it is: nothing changed until it does.
@@ -124,7 +126,7 @@ export function freeplayTick(now = Date.now()) {
   const { data, timer, prompt, liveStatus, maps } = useStore.getState();
   const date = currentDate(data.settings);
   const loggable = data.seasons.some((s) => s.status === 'active' && s.startDate <= date);
-  const offer = watch.tick({ inFreeplay: inside, busy: !!timer, enabled: data.settings.freeplayOffer && loggable }, now);
+  const offer = watch.tick({ inFreeplay: inside, busy: !!timer, enabled: data.settings.freeplayOffer && loggable, waiting }, now);
   if (offer && !prompt) {
     const act = freeplayActivity(data, liveStatus, maps);
     const mapped = act?.place?.kind === 'map';
@@ -211,6 +213,7 @@ export function startMaps() {
   window.rlj.onOverlayAnswer(({ id, yes }) => {
     if (useStore.getState().prompt?.id === id) answerPrompt(yes);
   });
+  window.rlj.onOverlayWaiting((w) => (waiting = w));
   updateInside(useStore.getState().liveStatus);
   useStore.subscribe((s, prev) => {
     if (s.liveStatus !== prev.liveStatus) updateInside(s.liveStatus);

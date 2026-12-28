@@ -151,6 +151,26 @@ function windowsReader(): ForegroundReader {
   return reader;
 }
 
+/**
+ * Windows: does a program run in real (exclusive) full screen now? Borderless doesn't count. Null = can't tell.
+ */
+export function createFullscreenReader(log: Log): (() => boolean) | null {
+  if (process.platform !== 'win32') return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const koffi = require('koffi');
+    const query = koffi.load('shell32.dll').func('int32 __stdcall SHQueryUserNotificationState(_Out_ int32* state)');
+    const QUNS_RUNNING_D3D_FULL_SCREEN = 3;
+    return () => {
+      const out = [0];
+      return query(out) === 0 && out[0] === QUNS_RUNNING_D3D_FULL_SCREEN;
+    };
+  } catch (err) {
+    log('full screen check unavailable', String((err as Error)?.message ?? err));
+    return null;
+  }
+}
+
 function x11Reader(): ForegroundReader | null {
   if (!process.env.DISPLAY) return null;
   // eslint-disable-next-line @typescript-eslint/no-require-imports

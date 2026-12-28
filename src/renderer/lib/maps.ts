@@ -105,7 +105,7 @@ export class FreeplayWatch {
   private offeredAt: number | null = null;
 
   /** Call about once a second. True while the offer should be shown. */
-  tick(s: { inFreeplay: boolean; busy: boolean; enabled: boolean }, now: number): boolean {
+  tick(s: { inFreeplay: boolean; busy: boolean; enabled: boolean; waiting?: boolean }, now: number): boolean {
     if (!s.inFreeplay) {
       if (this.since !== null) {
         this.since = null;
@@ -128,6 +128,8 @@ export class FreeplayWatch {
       if (now - this.since < OFFER_AFTER_MS) return false;
       this.offeredAt = now;
     }
+    // Not seen yet (the game is in full screen): its time starts when it can be.
+    if (s.waiting) this.offeredAt = now;
     if (now - this.offeredAt >= OFFER_SHOWN_MS) {
       this.answer();
       return false;

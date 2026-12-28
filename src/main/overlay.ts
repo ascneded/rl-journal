@@ -14,6 +14,12 @@ const HEIGHT = 92;
 /** How long the (then empty) overlay stays up without a timer: a routine's next item follows right away. */
 const LINGER = 3000;
 const PROMPT_HEIGHT = 84;
+/** The Free Play question opens once the game has been in front, not in full screen, for this long. */
+const SETTLED = 1500;
+const RECHECK = 1000;
+
+/** The game in real full screen, in front in a window / borderless, or not in front. Null = can't tell. */
+export type GameScreen = 'fullscreen' | 'front' | 'away' | null;
 
 export interface OverlayHooks {
   preload: string;
@@ -22,6 +28,10 @@ export interface OverlayHooks {
   mainWindowFocused: () => boolean;
   /** True when the Stats API connection reports the game (cheap, no polling needed). */
   gameConnected: () => boolean;
+  /** Opening a window over a game in real full screen takes the player out of it (Windows). */
+  gameScreen?: () => GameScreen;
+  /** The Free Play question can't be shown over the game for now: the app keeps it until it's answered. */
+  onWaiting?: (waiting: boolean) => void;
   getTimer: () => TimerState | null;
   /** 1.48: the user closed the overlay, or it's back. */
   onClosed?: (closed: boolean) => void;
@@ -60,6 +70,10 @@ export class OverlayManager {
   private prompt: OverlayPrompt | null = null;
   private skippable = false;
   private shape = '';
+  /** Since when the game is in front and not in full screen (0 = it isn't). */
+  private settledAt = 0;
+  private recheck: NodeJS.Timeout | null = null;
+  private waiting = false;
 
   constructor(private hooks: OverlayHooks) {}
 
@@ -141,9 +155,23 @@ export class OverlayManager {
     }
     const game = this.gameRunning();
     const focused = this.hooks.mainWindowFocused();
-    const show = wanted && !this.closed && game && !focused;
+    const free = wanted && !this.closed && game && !focused;
+    if (!free) this.settledAt = 0;
+    const held = free && this.heldBack(timer, prompt);
+    const show = free && !held;
+    if (held) {
+      this.recheck ??= setTimeout(() => {
+        this.recheck = null;
+        this.update();
+      }, RECHECK);
+    } else if (this.recheck) {
+      clearTimeout(this.recheck);
+      this.recheck = null;
+    }
+    // Once held back, the question waits (also while the app is in front) until it's shown, answered or gone.
+    this.setWaiting(this.enabled && this.size > 0 && !show && this.prompt?.kind === 'freeplay' && (held || this.waiting));
     // One main.log line per change, to see why the overlay did or didn't show.
-    const state = !wanted ? (!this.enabled ? 'turned off' : this.size <= 0 ? 'size 0%' : 'nothing to show') : this.closed ? 'closed by the user' : show ? 'shown' : !game ? 'waiting for Rocket League' : 'RL Journal NewPath is focused';
+    const state = !wanted ? (!this.enabled ? 'turned off' : this.size <= 0 ? 'size 0%' : 'nothing to show') : this.closed ? 'closed by the user' : show ? 'shown' : held ? 'held back, not to take you out of the game' : !game ? 'waiting for Rocket League' : 'RL Journal NewPath is focused';
     if (state !== this.lastState) {
       if (this.lastState || state !== 'nothing to show') log('overlay', state);
       this.lastState = state;
@@ -179,6 +207,31 @@ export class OverlayManager {
       this.win.webContents.send('overlay:prompt', prompt);
       this.win.webContents.send('overlay:hint', this.hooks.hint());
     }
+  }
+
+  /**
+   * Would opening the overlay now take the player out of a full screen game? Only for Free Play tracking, which
+   * comes up in the middle of playing. The question also waits while the game isn't in front, or it would be there
+   * when the game goes back to full screen. What's already open stays.
+   */
+  private heldBack(timer: TimerState | null, prompt: OverlayPrompt | null) {
+    const asking = !timer && prompt?.kind === 'freeplay';
+    if ((!asking && timer?.follows !== 'freeplay') || this.win?.isVisible()) return false;
+    const screenNow = this.hooks.gameScreen?.() ?? null;
+    if (screenNow === null) return false;
+    if (!asking) return screenNow === 'fullscreen';
+    if (screenNow !== 'front') {
+      this.settledAt = 0;
+      return true;
+    }
+    this.settledAt ||= Date.now();
+    return Date.now() - this.settledAt < SETTLED;
+  }
+
+  private setWaiting(waiting: boolean) {
+    if (waiting === this.waiting) return;
+    this.waiting = waiting;
+    this.hooks.onWaiting?.(waiting);
   }
 
   /** Show on the overlay that a press (shortcut or click) was received. */
@@ -275,6 +328,8 @@ export class OverlayManager {
     this.hideSoon = null;
     if (this.reopenSoon) clearTimeout(this.reopenSoon);
     this.reopenSoon = null;
+    if (this.recheck) clearTimeout(this.recheck);
+    this.recheck = null;
     if (this.win && !this.win.isDestroyed()) this.win.destroy();
     this.win = null;
   }

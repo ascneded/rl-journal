@@ -102,6 +102,7 @@ declare global {
       pressOverlayPrompt(yes: boolean): Promise<void>;
       onOverlayPrompt(cb: (p: OverlayPrompt | null) => void): () => void;
       onOverlayAnswer(cb: (a: { id: string; yes: boolean }) => void): () => void;
+  onOverlayWaiting(cb: (waiting: boolean) => void): () => void;
       mapsGet(): Promise<MapsState>;
       mapsRefresh(): Promise<MapsState>;
       mapsLoad(id: string, source: MapLoadSource): Promise<MapJob>;

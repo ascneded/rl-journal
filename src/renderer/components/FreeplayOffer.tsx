@@ -24,7 +24,7 @@ export function FreeplayOfferSettings() {
           title="Offer to track Free Play"
           desc={
             liveGameEnabled
-              ? 'After a minute in Free Play without a timer, the overlay asks if you want to track it. Say yes and a stopwatch counts from when you started. It pauses when you leave and is logged if you don’t come back within a minute.'
+              ? 'After a minute in Free Play without a timer, the overlay asks if you want to track it. If the game is in full screen, the question waits in the app’s top bar instead, so it doesn’t take you out of the game (the shortcuts work too). Say yes and a stopwatch counts from when you started. It pauses when you leave and is logged if you don’t come back within a minute.'
               : 'Needs automatic logging: turn it on in Accounts & Sync, so the app can tell that you’re in Free Play.'
           }
           on={freeplayOffer}
