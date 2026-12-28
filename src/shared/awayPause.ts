@@ -17,10 +17,14 @@ export type AwayAction = { do: 'pause'; at: number } | { do: 'resume' } | null;
 
 /** How long the game must be out of focus before the timer pauses (a notification or a quick look don't count). */
 export const AWAY_GRACE_MS = 1500;
+/** Windows only (1.54.1, owner's wish): it pauses the moment you leave the game, so the front window is checked more often. */
+export const awayTiming = (windows: boolean) => (windows ? { graceMs: 0, pollMs: 100 } : { graceMs: AWAY_GRACE_MS, pollMs: 500 });
 
 export class AwayPauser {
   private where: Where | null = null;
   private awaySince: number | null = null;
+
+  constructor(private readonly graceMs = AWAY_GRACE_MS) {}
 
   reset() {
     this.where = null;
@@ -40,7 +44,7 @@ export class AwayPauser {
       return null;
     }
     if (this.awaySince === null) this.awaySince = now;
-    if (now - this.awaySince < AWAY_GRACE_MS) return null;
+    if (now - this.awaySince < this.graceMs) return null;
     const left = this.awaySince;
     this.where = 'away';
     this.awaySince = null;

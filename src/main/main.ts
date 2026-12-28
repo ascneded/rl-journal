@@ -13,7 +13,7 @@ import type { LiveMatchResult, MainSettings } from '../shared/model';
 import { isAddTime, isCount, isEnded, isReady, isRunning, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
 import { TimerService } from './timer';
 import { createForegroundReader, inGame, type Foreground, type ForegroundReader } from './gameFocus';
-import { AwayPauser, type Where } from '../shared/awayPause';
+import { AwayPauser, awayTiming, type Where } from '../shared/awayPause';
 import { PadExtraReader, systemPadIo } from './padExtra';
 import { windowsXInput, XboxReader } from './xinput';
 import { PAD_ACTIONS, type PadAction } from '../shared/pad';
@@ -249,8 +249,8 @@ function xboxReader() {
   return xbox;
 }
 
-// Pause while Rocket League isn't the window in front (setting timerPauseAway), checked twice a second while
-// a timer exists. Only the front window's program is looked at.
+// Pause while Rocket League isn't the window in front (setting timerPauseAway), checked while a timer
+// exists: ten times a second on Windows (pauses at once), twice a second on Linux (after 1.5 s). Only the front window's program is looked at.
 let foregroundReader: ForegroundReader | null | undefined;
 /** Made the first time it's needed (on Linux it connects to the X server). */
 function readForeground() {
@@ -260,13 +260,14 @@ function readForeground() {
   }
   return foregroundReader;
 }
-const away = new AwayPauser();
+const awayTimes = awayTiming(isWin);
+const away = new AwayPauser(awayTimes.graceMs);
 let awayOn = true;
 let awayPoll: NodeJS.Timeout | null = null;
 let awayFailed = false;
 function syncAwayWatch() {
   const want = awayOn && !!timer.get() && !!readForeground();
-  if (want && !awayPoll) awayPoll = setInterval(awayTick, 500);
+  if (want && !awayPoll) awayPoll = setInterval(awayTick, awayTimes.pollMs);
   if (!want && awayPoll) {
     clearInterval(awayPoll);
     awayPoll = null;

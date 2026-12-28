@@ -127,10 +127,16 @@ function windowsReader(): ForegroundReader {
   // The same program stays in front most of the time: remember its name for a few seconds.
   let last = { pid: 0, exe: '', at: 0 };
   let program = '';
+  // While Windows switches between two windows, none is in front for a moment: that says nothing yet.
+  let noneSince = 0;
   const reader: ForegroundReader = () => {
     program = '';
     const hwnd = GetForegroundWindow();
-    if (!hwnd) return 'other';
+    if (!hwnd) {
+      noneSince ||= Date.now();
+      return Date.now() - noneSince < 500 ? null : 'other';
+    }
+    noneSince = 0;
     const out = [0];
     GetWindowThreadProcessId(hwnd, out);
     const pid = out[0];
