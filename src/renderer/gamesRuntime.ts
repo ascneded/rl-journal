@@ -2,7 +2,8 @@
 // the journal is compared with Rocket League's own log and with the games the app saw itself.
 import type { AppNotification } from '../shared/model';
 import { overAt } from '../shared/games';
-import { addMissing, askWhoWon, compareGames, describeMissing, gamesAfter, logWaiting, type MissingGame } from './lib/missing';
+import { addMissing, askWhoWon, compareGames, describeMissing, gamesAfter, logWaiting, markDoubts, type MissingGame } from './lib/missing';
+import { formatDate } from './lib/dates';
 import { notify } from './lib/sync';
 import { saveNow, useStore, type GamesReport } from './store';
 
@@ -10,6 +11,9 @@ const CHECK_MS = 5 * 60_000;
 
 let running: Promise<GamesReport | null> | null = null;
 let say: (n: AppNotification | undefined) => void = () => undefined;
+
+/** "Dec 26 and Dec 27", or how many when there are more. */
+const dayList = (days: string[]) => (days.length > 3 ? `${days.length} days` : days.sort().map((d) => formatDate(d)).join(' and '));
 
 const games = (n: number) => `${n} game${n === 1 ? '' : 's'}`;
 
@@ -32,18 +36,23 @@ async function check(): Promise<GamesReport | null> {
     if (await saveNow()) for (const o of out) window.rlj.gameDone(o.key, o.outcome);
   }
 
-  // From the first check on, a game that's missing was missed by the app. Before that, it may have been deleted on purpose.
-  if (!store().data.settings.gamesSince) store().mutate((d) => void (d.settings.gamesSince = now.toISOString()));
-  const since = store().data.settings.gamesSince!;
+  // Every missing game is added, also the ones from before this version (as far as the log goes back). Only after a backup was
+  // restored, the games from before that are offered instead: maybe that's why it was restored.
+  const since = store().data.settings.gamesSince ?? '';
   const state = compareGames(store().data, found.games, now.getTime());
   let missing: MissingGame[] = [];
+  const days = new Set<string>();
   if (state.missing.length) {
     const look = await window.rlj.gamesLookup(state.missing.map((g) => ({ guid: g.guid, at: overAt(g) })));
-    missing = state.missing.map((g) => describeMissing(store().data, g, look));
-    const own = missing.filter((m) => m.at > since);
+    missing = markDoubts(store().data, state.missing.map((g) => describeMissing(store().data, g, look)));
+    const own = missing.filter((m) => m.at > since && !m.doubt);
     if (own.length) {
       store().mutate((d) => {
-        for (const m of own) if (addMissing(d, m)) added++;
+        for (const m of own) {
+          if (!addMissing(d, m)) continue;
+          added++;
+          days.add(m.date);
+        }
       });
       await saveNow();
       const have = new Set(store().data.matches.map((m) => m.guid?.toUpperCase()));
@@ -62,8 +71,8 @@ async function check(): Promise<GamesReport | null> {
         notes.push(
           notify(d, {
             kind: 'sync',
-            title: `${games(added)} the app missed ${added === 1 ? 'was' : 'were'} added`,
-            body: `Found by comparing your journal with Rocket League's own log.${open ? ' Click to say who won.' : ''}`,
+            title: `${games(added)} that ${added === 1 ? "wasn't" : "weren't"} in your journal ${added === 1 ? 'was' : 'were'} added`,
+            body: `Rocket League's own log still had ${added === 1 ? 'it' : 'them'}.${days.size ? ` Added to ${dayList([...days])}.` : ''}${open ? ` Click to say who won ${open === 1 ? 'the one' : `the ${open}`} without a result.` : ''}`,
             page: 'games',
           }),
         );
@@ -74,7 +83,7 @@ async function check(): Promise<GamesReport | null> {
           notify(d, {
             kind: 'info',
             title: `${games(missing.length)} you played ${missing.length === 1 ? "isn't" : "aren't"} in your journal`,
-            body: 'Rocket League still has them in its log. Click to see them and add them.',
+            body: `Click to see ${missing.length === 1 ? 'it and choose whether to add it' : 'them and choose which to add'}.`,
             page: 'games',
           }),
         );

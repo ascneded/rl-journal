@@ -1060,6 +1060,20 @@ export function reopenDay(data: AppData, today = todayISO(), now = new Date()): 
  * Find the day sync results go to. If an active season has started but has no day for
  * that date (e.g. it ran past 90 days), the missing days are appended up to that date.
  */
+/** 1.55: the day a game from earlier goes to: also one of a season that was completed since. */
+export function lateDay(data: AppData, date: string): { season: Season; day: Day; created: boolean } | null {
+  const hit = dayForDate(data, date) ?? anyDayForDate(data, date);
+  return hit ? { ...hit, created: false } : ensureSyncDay(data, date);
+}
+
+/** Is there a season with this day, or one that would get it? (Changes nothing.) */
+export function hasDay(data: AppData, date: string): boolean {
+  if (anyDayForDate(data, date)) return true;
+  const season = data.seasons.filter((s) => s.status === 'active' && s.startDate <= date).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
+  const last = season?.days[season.days.length - 1]?.date;
+  return !!season && diffDays(last ?? season.startDate, date) <= 31;
+}
+
 export function ensureSyncDay(data: AppData, date: string): { season: Season; day: Day; created: boolean } | null {
   const hit = dayForDate(data, date);
   if (hit) return { ...hit, created: false };
@@ -1460,6 +1474,8 @@ export function setMatchResult(data: AppData, matchId: string, result: 'win' | '
   if (!match || match.result !== 'unknown') return false;
   match.result = result;
   delete match.cut;
+  if (match.finalScore) [match.teamScore, match.opponentScore] = result === 'win' ? match.finalScore : [match.finalScore[1], match.finalScore[0]];
+  delete match.finalScore;
   const entry = findDay(data, match.seasonId, match.dayId)?.entries.find((e) => e.id === match.entryId);
   if (entry) {
     entry.wins = (entry.wins ?? 0) + (result === 'win' ? 1 : 0);

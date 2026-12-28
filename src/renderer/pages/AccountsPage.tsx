@@ -34,7 +34,7 @@ function GamesCheckCard() {
               : n
                 ? `${n} game${n === 1 ? '' : 's'} you played ${n === 1 ? 'isn’t' : 'aren’t'} in your journal.`
                 : report.found
-                  ? `All ${report.total} games in Rocket League’s own log are in your journal.`
+                  ? `All ${report.logged} games in Rocket League’s own log are in your journal.`
                   : 'Rocket League’s own log wasn’t found on this PC.'}
           {deleted > 0 && ` ${deleted} deleted game${deleted === 1 ? '' : 's'} can be brought back.`}
         </div>

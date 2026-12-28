@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # CI (run inside a desktop session: X11 or XWayland): no game stays missing (1.55), with Rocket League installed through Heroic.
-# - Games the journal doesn't have are found in Rocket League's own log, inside the game's Heroic prefix, and one click adds them.
+# - The first start after the update adds the games the journal doesn't have, from Rocket League's own log inside the game's
+#   Heroic prefix. One that may be there already (a game was added by hand that day) is only offered.
 # - A match the app only connects to after the kickoff is logged (it used to be taken for a saved replay at the first goal).
 # - The app is killed: a game that ended meanwhile and one that was seen but not saved yet are added by themselves.
 # Usage: ci-games-check.sh <AppImage> <folder for screenshots>
@@ -17,6 +18,9 @@ if [[ "$1" == *.AppImage ]]; then
   # (Its own temp folder: another check may be unpacking the same AppImage right now.)
   export HOME="$work/home" TMPDIR="$work/tmp" RLJ_FIND_INSTALL=1
   mkdir -p "$TMPDIR"
+  # It's early afternoon here, so that everything below happens on one day.
+  k=$((14 - 10#$(date -u +%H)))
+  if [ $k -ge 0 ]; then export TZ="Etc/GMT-$k"; else export TZ="Etc/GMT+$((-k))"; fi
   unset XDG_CONFIG_HOME XDG_DATA_HOME
   prefix="$work/ssd/prefixes/rl"
   logs="$prefix/pfx/drive_c/users/steamuser/Documents/My Games/Rocket League/TAGame/Logs"
@@ -38,15 +42,17 @@ mkdir -p "$RLJ_USER_DATA" "$logs" "$game/TAGame/Config"
 printf '[TAGame.MatchStatsExporter_TA]\r\nPort=49196\r\nWebPort=%s\r\nPacketSendRate=60\r\n' "$live" > "$game/TAGame/Config/DefaultStatsAPI.ini"
 A=A0000000000000000000000000000001 B=B0000000000000000000000000000002 C=C0000000000000000000000000000003
 D=D0000000000000000000000000000004 E=E0000000000000000000000000000005 F=F0000000000000000000000000000006
+G=60000000000000000000000000000007
 node "$here/ci-freeplay-seed.mjs" "$RLJ_USER_DATA"
-# The app said how A ended (a notice), but A isn't in the journal.
+# The app said how A ended (a notice), but A isn't in the journal. A Ranked 1s game was added by hand.
 node -e '
 const fs = require("fs"), f = process.argv[1] + "/journal.json", j = JSON.parse(fs.readFileSync(f));
 Object.assign(j.settings, { liveGamePort: Number(process.argv[2]), timerOverlay: false });
+j.seasons[0].days[3].entries.push({ id: "h1", activityId: "act-1s", measure: "amount", amount: 1, wins: 1, losses: 0, createdAt: new Date().toISOString() });
 j.notifications = [{ id: "n1", at: new Date(Date.now() - 40 * 60000).toISOString(), read: true, kind: "sync", title: "Ranked 2s game logged", body: "Win 4–1 · DemoPlayer → Season 1, Day 4" }];
 fs.writeFileSync(f, JSON.stringify(j));' "$RLJ_USER_DATA" "$live"
 # C is still being played.
-node "$here/fake-rl-log.mjs" "$logs/Launch.log" $A:11:40 $B:11:30:left $C:11:0:open
+node "$here/fake-rl-log.mjs" "$logs/Launch.log" $A:11:40 $B:11:30:left $G:10:20 $C:11:0:open
 
 finish() { [ -n "${app:-}" ] && kill "$app" 2>/dev/null; [ -n "${fake:-}" ] && kill "$fake" 2>/dev/null; [[ "$1" == *.AppImage ]] && pkill -f "remote-debugging-port=$port" 2>/dev/null; }
 trap 'finish "$run"' EXIT
@@ -68,18 +74,19 @@ start() {
 }
 
 start
-has 20 'games check {"logs":1,"games":2,' || fail "Rocket League's log wasn't read"
-has 5 'journal: games compared {"played":2,"added":0,"missing":2}' || fail "the missing games weren't found"
-shows "2 games you played aren’t in your journal" || fail "the seasons page doesn't say so"
-page "1" games-1-home
-click '.missing-banner button' See
-shows 'Not in your journal' || fail "the page with the missing games doesn't open"
-page "1" games-2-missing
-click '.page button' 'Add all 2'
+has 20 'games check {"logs":1,"games":3,' || fail "Rocket League's log wasn't read"
+has 5 'journal: games compared {"played":3,"added":2,"missing":1}' || fail "the missing games weren't found"
 saved 5 "$A win 4-1 +log" || fail "the first game wasn't added with its result"
 saved 5 "$B loss - left log" || fail "the game that was left wasn't added"
 games | grep -q "$C" && fail "a game that's still being played was added"
-shows 'are in your journal' || fail "the page doesn't say everything is there now"
+games | grep -q "$G" && fail "a game that may have been added by hand was added again"
+shows "1 game you played isn’t in your journal" || fail "the seasons page doesn't say so"
+page "1" games-1-home
+click '.missing-banner button' See
+shows 'You added 1 game by hand that day' || fail "the page with the missing games doesn't open"
+page "1" games-2-missing
+click '.mg-row button' 'Already there'
+shows 'All 2 games' || fail "the page doesn't say everything is there now"
 
 # A match that's already on when the app connects.
 FAKE_GUID=$D FAKE_TTL=30000 node "$here/fake-stats-api.mjs" $live DemoPlayer late > "$work/fake.log" 2>&1 &
@@ -97,11 +104,9 @@ kill -9 "$app" "$fake" 2>/dev/null
 [[ "$1" == *.AppImage ]] && pkill -9 -f "remote-debugging-port=$port"
 app="" fake=""
 sleep 1
-node "$here/fake-rl-log.mjs" "$logs/Launch.log" $A:11:40 $B:11:30:left $D:11:12 $E:13:4
+node "$here/fake-rl-log.mjs" "$logs/Launch.log" $A:11:40 $B:11:30:left $G:10:20 $D:11:12 $E:13:4
 node -e '
-const fs = require("fs"), dir = process.argv[1], f = dir + "/journal.json", j = JSON.parse(fs.readFileSync(f));
-j.settings.gamesSince = new Date(Date.now() - 20 * 60000).toISOString();
-fs.writeFileSync(f, JSON.stringify(j));
+const fs = require("fs"), dir = process.argv[1];
 const me = { name: "DemoPlayer", primaryId: "Epic|fake-me|0", teamNum: 0 };
 fs.appendFileSync(dir + "/games.jsonl", JSON.stringify({ game: { guid: process.argv[2], endedAt: new Date(Date.now() - 8 * 60000).toISOString(), playlistId: 10, winnerTeamNum: 1, leftEarly: false, overtime: false, teams: [{ teamNum: 0, score: 2 }, { teamNum: 1, score: 3 }], players: [{ ...me, score: 200, goals: 2, assists: 0, saves: 1, shots: 3, demos: 0 }], localPlayer: me } }) + "\n");' "$RLJ_USER_DATA" $F
 start

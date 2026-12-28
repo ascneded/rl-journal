@@ -41,6 +41,7 @@ export function MissingGamesPage() {
   const data = useStore((s) => s.data);
   const report = useStore((s) => s.games);
   const mutate = useStore((s) => s.mutate);
+  const navigate = useStore((s) => s.navigate);
   const toast = useStore((s) => s.toast);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<Record<string, 'win' | 'loss'>>({});
@@ -50,6 +51,8 @@ export function MissingGamesPage() {
   const left = data.gamesLeftOut ?? [];
   const missing = (report?.missing ?? []).filter((m) => !have.has(m.guid) && !left.includes(m.guid)).sort((a, b) => (a.at < b.at ? 1 : -1));
   const unknown = data.matches.filter((m) => askWhoWon(data, m)).reverse();
+  const logged = report ? report.logged + report.missing.filter((m) => have.has(m.guid)).length : 0;
+  const found = data.matches.filter((m) => m.fromLog && !askWhoWon(data, m)).reverse();
   const removed = data.removedGames ?? [];
   const known = (m: MissingGame): MissingGame => (m.result === 'unknown' && picked[m.guid] ? { ...m, result: picked[m.guid] } : m);
 
@@ -101,7 +104,7 @@ export function MissingGamesPage() {
         <div className="callout warn">
           <TriangleAlert size={16} />
           <div>
-            {count(missing.length)} you played {missing.length === 1 ? 'isn’t' : 'aren’t'} in your journal. The other {report.total - missing.length} since{' '}
+            {count(missing.length)} you played {missing.length === 1 ? 'isn’t' : 'aren’t'} in your journal. The other {logged} since{' '}
             {report.from ? formatDate(report.from.slice(0, 10)) : 'the last check'} are.
           </div>
         </div>
@@ -110,7 +113,7 @@ export function MissingGamesPage() {
           {report.found ? <CheckCircle2 size={16} /> : <TriangleAlert size={16} />}
           <div>
             {report.found
-              ? `All ${report.total} games since ${report.from ? formatDate(report.from.slice(0, 10)) : 'the last check'} are in your journal.`
+              ? `All ${logged} games since ${report.from ? formatDate(report.from.slice(0, 10)) : 'the last check'} are in your journal.`
               : 'Rocket League’s log wasn’t found on this PC, so only games the app saw itself are checked.'}{' '}
             <span className="muted">Checked {relativeTime(report.checkedAt)}.</span>
           </div>
@@ -140,19 +143,31 @@ export function MissingGamesPage() {
                     <Result result={k.result} leftEarly={m.leftEarly} score={s} />
                   )}
                   <span className="mg-actions">
+                    {m.doubt === 'hand' && (
+                      <span className="muted tiny">
+                        You added {count(m.hand ?? 1)} by hand that day. Is this {m.hand === 1 ? 'it' : 'one of them'}?
+                      </span>
+                    )}
+                    {m.doubt === 'account' && <span className="muted tiny">Played on an account that isn’t in your journal.</span>}
                     <button className="btn small" onClick={() => add([m])}>
                       <Plus size={13} /> Add
                     </button>
-                    <button className="icon-btn" title="Leave this game out (don’t ask again)" aria-label="Leave this game out" onClick={() => leaveOut(m)}>
-                      <X size={14} />
-                    </button>
+                    {m.doubt === 'hand' ? (
+                      <button className="btn small" title="It’s one of the games you added by hand" onClick={() => leaveOut(m)}>
+                        Already there
+                      </button>
+                    ) : (
+                      <button className="icon-btn" title="Leave this game out (don’t ask again)" aria-label="Leave this game out" onClick={() => leaveOut(m)}>
+                        <X size={14} />
+                      </button>
+                    )}
                   </span>
                 </Row>
               );
             })}
           </div>
           <p className="muted small">
-            Rocket League’s log doesn’t say who won. Where the app still knows it from a backup it’s filled in; for the others, choose Win or Loss (or add them without).
+            Other games the app missed are added by themselves. These are only added if you say so, so that nothing counts twice.
           </p>
         </section>
       )}
@@ -165,11 +180,33 @@ export function MissingGamesPage() {
           <div className="card mg-card">
             {unknown.slice(0, 30).map((m) => (
               <Row key={m.id} at={m.at} date={m.date} mode={activityById(data, m.activityId)?.name ?? m.mode} account={account(m.accountId)}>
+                {m.finalScore && <span className="mg-result muted">{`${m.finalScore[0]}–${m.finalScore[1]}`}</span>}
                 <WhoWon onPick={(r) => mutate((d) => void setMatchResult(d, m.id, r))} />
               </Row>
             ))}
           </div>
-          <p className="muted small">The app missed how these ended. They’re in your journal, without a win or a loss.</p>
+          <p className="muted small">These are in your journal without a win or a loss: Rocket League’s log doesn’t say who won.</p>
+        </section>
+      )}
+
+      {found.length > 0 && (
+        <section>
+          <div className="section-title">
+            <h2>Added from Rocket League’s log</h2>
+          </div>
+          <div className="card mg-card">
+            {found.slice(0, 40).map((m) => (
+              <Row key={m.id} at={m.at} date={m.date} mode={activityById(data, m.activityId)?.name ?? m.mode} account={account(m.accountId)}>
+                <Result result={m.result} leftEarly={m.leftEarly} score={scoreOf(m)} />
+                <span className="mg-actions">
+                  <button className="btn small" onClick={() => navigate({ name: 'day', seasonId: m.seasonId, dayId: m.dayId })}>
+                    Open the day
+                  </button>
+                </span>
+              </Row>
+            ))}
+          </div>
+          <p className="muted small">Games the app had missed. If one shouldn’t be there, delete it on its day: it won’t come back.</p>
         </section>
       )}
 

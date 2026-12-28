@@ -8,8 +8,8 @@ import { GameRecords, hintsFromLog, hintsFromNotices, lookUpGames } from '../src
 import { parseRlLog, RlLogReader, rlLogDirs, winePrefixes } from '../src/main/rlLog';
 import { gameKey, type GamesLookup, type LogGame } from '../src/shared/games';
 import type { AppData, LiveMatchResult } from '../src/shared/model';
-import { createDefaultData, createSeason, dayOfGame, deleteMatch, normalizeData, setMatchResult } from '../src/renderer/lib/journal';
-import { addMissing, bringBack, compareGames, describeMissing, gamesAfter, keepRemovedGames, logWaiting } from '../src/renderer/lib/missing';
+import { addToDay, createDefaultData, createSeason, dayOfGame, deleteMatch, normalizeData, setMatchResult } from '../src/renderer/lib/journal';
+import { addMissing, bringBack, compareGames, describeMissing, gamesAfter, keepRemovedGames, logWaiting, markDoubts } from '../src/renderer/lib/missing';
 import { applyLiveMatch } from '../src/renderer/lib/sync';
 
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'rlj-v155-'));
@@ -384,6 +384,56 @@ describe('a game that rightly was not logged', () => {
     expect(compareGames(d, [fromLog(1, 10)], LATER).missing).toEqual([]);
     createSeason(d, 26, '2026-12-27');
     expect(compareGames(d, [fromLog(1, 10)], LATER).missing).toHaveLength(1);
+  });
+});
+
+describe('games that may be there already', () => {
+  const all = (d: AppData, games: LogGame[], look = nothing) => markDoubts(d, compareGames(d, games, LATER).missing.map((g) => describeMissing(d, g, look)));
+
+  it('asks for as many as were added by hand that day', () => {
+    const d = journal();
+    applyLiveMatch(d, live(1, 10));
+    // The user noticed two were missing and typed them in; three are.
+    addToDay(d.seasons[0].days[0], { activityId: 'act-2s', measure: 'amount', amount: 2, wins: 1, losses: 1 });
+    const look = { ...nothing, hints: [{ at: at(20), result: 'win' as const, mine: 2, theirs: 0 }] };
+    const found = all(d, [fromLog(1, 10), fromLog(2, 20), fromLog(3, 30), fromLog(4, 40), fromLog(5, 50, { playlistId: 10 })], look);
+    expect(found.map((m) => [m.guid, m.doubt, m.hand])).toEqual([[id(2), undefined, undefined], [id(3), 'hand', 2], [id(4), 'hand', 2], [id(5), undefined, undefined]]);
+  });
+
+  it('asks for games on an account the journal does not know', () => {
+    const d = journal();
+    const other = fromLog(2, 20, { player: 'Epic|brother|0' });
+    expect(all(d, [other])[0].doubt).toBe('account');
+    // Said yes: the account gets its name when it's seen in a game.
+    addMissing(d, all(d, [other])[0]);
+    expect(d.accounts[1]).toMatchObject({ label: 'My account', primaryIds: ['Epic|brother|0'] });
+    applyLiveMatch(d, live(3, 30, { localPlayer: { name: 'Bro', primaryId: 'Epic|brother|0', teamNum: 0 } }));
+    expect(d.accounts).toHaveLength(2);
+    expect(d.accounts[1].label).toBe('Bro');
+    d.accounts = [];
+    expect(all(d, [fromLog(4, 40)])[0].doubt).toBeUndefined();
+  });
+});
+
+describe('older games', () => {
+  it('go to a season that was completed since', () => {
+    const d = journal();
+    d.seasons[0].status = 'closed' as any;
+    const next = createSeason(d, 26, '2026-12-28');
+    const [g] = compareGames(d, [fromLog(1, 10)], LATER).missing;
+    expect(addMissing(d, describeMissing(d, g, nothing))).toBe(true);
+    expect(d.matches[0].seasonId).toBe(d.seasons[0].id);
+    expect(next.days.every((x) => !x.entries.length)).toBe(true);
+    expect(entries(d)).toMatchObject([{ amount: 1 }]);
+  });
+
+  it('get their score when the user says who won', () => {
+    const d = journal();
+    addMissing(d, describeMissing(d, fromLog(1, 10), { ...nothing, hints: [{ at: at(10), scores: [1, 5] }] }));
+    expect(d.matches[0]).toMatchObject({ result: 'unknown', finalScore: [5, 1] });
+    setMatchResult(d, d.matches[0].id, 'loss');
+    expect(d.matches[0]).toMatchObject({ result: 'loss', teamScore: 1, opponentScore: 5 });
+    expect(d.matches[0].finalScore).toBeUndefined();
   });
 });
 

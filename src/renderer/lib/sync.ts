@@ -5,7 +5,7 @@ import { playlistInfo } from '../../shared/playlists';
 import { isoFromTimestamp } from './dates';
 import { uid } from './format';
 import { friendById, friendRecord, newMatchFriends, playedText, realId, versusText } from './friends';
-import { addToDay, autoEndDay, currentDate, dayNumber, dayOfGame, deleteMatch, ensureSyncDay, findOrCreateActivity, gamesSection, SECTION_COLORS, seasonLabel } from './journal';
+import { addToDay, autoEndDay, currentDate, dayNumber, dayOfGame, deleteMatch, ensureSyncDay, lateDay, findOrCreateActivity, gamesSection, SECTION_COLORS, seasonLabel } from './journal';
 
 export interface SyncOutcome {
   logged: boolean;
@@ -23,6 +23,8 @@ export function notify(data: AppData, n: Omit<AppNotification, 'id' | 'at' | 're
 }
 
 const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+const UNNAMED = 'My account';
 
 /** The account a player belongs to (by linked platform id first, then by in-game name). */
 export function accountForPlayer(accounts: Account[], p: LocalPlayer | undefined): Account | undefined {
@@ -78,7 +80,7 @@ function resolveMe(
     if (!account) {
       account = {
         id: uid(),
-        label: local.name || 'My account',
+        label: local.name || UNNAMED,
         platform: platformFromId(id),
         inGameNames: local.name ? [local.name] : [],
         primaryIds: id ? [id] : [],
@@ -91,6 +93,8 @@ function resolveMe(
     } else {
       // Remember the platform id / current name so renames keep matching.
       if (id && !account.primaryIds.some((x) => same(x, id))) account.primaryIds.push(id);
+      // (Only known by its id so far, from Rocket League's log: now it has a name.)
+      if (local.name && !account.inGameNames.length && account.label === UNNAMED) account.label = local.name;
       if (local.name && !account.inGameNames.some((n) => same(n, local.name))) account.inGameNames.push(local.name);
       if (account.platform === 'other' && id) account.platform = platformFromId(id);
     }
@@ -172,7 +176,7 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult, opts: App
   const played = isoFromTimestamp(result.endedAt);
   const date = opts.late ? dayOfGame(data, result.endedAt) : currentDate(settings, played);
   if (settings.endDayManually && !opts.late) settings.openDay = date;
-  const target = ensureSyncDay(data, date);
+  const target = opts.late ? lateDay(data, date) : ensureSyncDay(data, date);
   if (!target && opts.late) return { logged: false, noDay: true };
   if (!target) {
     const n = notify(data, {

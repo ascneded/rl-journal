@@ -245,6 +245,8 @@ export interface MatchRecord {
   cut?: boolean;
   /** 1.55: the app missed it and found it in Rocket League's own log (no stats). */
   fromLog?: boolean;
+  /** 1.55: its final score ([higher, lower]) while it isn't known who won. */
+  finalScore?: [number, number];
   source: 'game';
 }
 
@@ -434,8 +436,8 @@ export interface Settings {
   /** The player last seen controlling the game on this PC. */
   lastLocalPlayer?: LocalPlayer;
   /**
-   * 1.55: since when the journal is checked against Rocket League's own log. Games missing from after this are added by
-   * themselves; for older ones the user is asked (they may have been deleted on purpose).
+   * 1.55: when a backup was restored. Missing games from before that are offered instead of added by themselves (they may be
+   * what the user wanted to get rid of).
    */
   gamesSince?: string;
   /** 1.55: the newest missing game the user was told about. */
