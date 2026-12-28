@@ -2,7 +2,7 @@
 // the journal is compared with Rocket League's own log and with the games the app saw itself.
 import type { AppNotification } from '../shared/model';
 import { overAt } from '../shared/games';
-import { addMissing, askWhoWon, compareGames, describeMissing, logWaiting, type MissingGame } from './lib/missing';
+import { addMissing, askWhoWon, compareGames, describeMissing, gamesAfter, logWaiting, type MissingGame } from './lib/missing';
 import { notify } from './lib/sync';
 import { saveNow, useStore, type GamesReport } from './store';
 
@@ -28,8 +28,7 @@ async function check(): Promise<GamesReport | null> {
     let out: ReturnType<typeof logWaiting> = [];
     store().mutate((d) => void (out = logWaiting(d, found)));
     added += out.filter((o) => o.outcome === 'logged').length;
-    const listed = new Set(found.games.map((g) => g.guid));
-    for (const g of found.open) if (!listed.has(g.guid!.toUpperCase())) found.games.push({ guid: g.guid!.toUpperCase(), playlistId: g.playlistId, startedAt: g.endedAt, endedAt: g.endedAt });
+    found.games = gamesAfter(found, out);
     if (await saveNow()) for (const o of out) window.rlj.gameDone(o.key, o.outcome);
   }
 

@@ -122,7 +122,8 @@ export function describeMissing(data: AppData, g: LogGame, look: GamesLookup): M
 export function addMissing(data: AppData, m: MissingGame): boolean {
   if (data.matches.some((x) => id(x.guid) === id(m.guid) && x.playlistId === m.playlistId)) return false;
   if (m.saved) return bringBack(data, m.saved);
-  if (m.full && applyLiveMatch(data, m.full, { late: true }).logged) return true;
+  // The app saw all of it: whether it counts is decided by that, not by the few facts in the log.
+  if (m.full) return applyLiveMatch(data, m.full, { late: true }).logged;
   const account = data.accounts.find((a) => a.id === m.accountId);
   const [mine, theirs] = m.mine !== undefined ? [m.mine, m.theirs ?? 0] : m.score && m.result !== 'unknown' ? (m.result === 'win' ? m.score : [m.score[1], m.score[0]]) : [undefined, undefined];
   return applyLiveMatch(
@@ -192,6 +193,17 @@ export function keepRemovedGames(before: AppData, after: AppData, now = new Date
 
 /** What to tell the main process about a game it handed over. */
 export const outcomeOf = (o: SyncOutcome): GameOutcome => (o.logged ? 'logged' : o.noDay ? 'no season' : 'not logged');
+
+/** The games to compare with the journal, after logWaiting: without the ones that turned out not to count. */
+export function gamesAfter(check: GamesCheck, done: { key: string; outcome: GameOutcome }[]): LogGame[] {
+  const count = new Set(done.filter((o) => o.outcome !== 'not logged').map((o) => o.key));
+  const out = new Set(check.open.filter((g) => !count.has(gameKey(g))).map((g) => id(g.guid)));
+  const listed = new Set(check.games.map((g) => id(g.guid)));
+  return [
+    ...check.games.filter((g) => !out.has(id(g.guid))),
+    ...check.open.filter((g) => !out.has(id(g.guid)) && !listed.has(id(g.guid))).map((g) => ({ guid: id(g.guid), playlistId: g.playlistId, startedAt: g.endedAt, endedAt: g.endedAt, player: g.localPlayer?.primaryId })),
+  ];
+}
 
 /** Finished games the app saw that never made it into the journal: they're logged now. Returns what became of each. */
 export function logWaiting(data: AppData, check: GamesCheck): { key: string; outcome: GameOutcome }[] {

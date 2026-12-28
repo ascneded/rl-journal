@@ -5849,6 +5849,7 @@ button.place-chip:hover {
 /* 1.55: missing games */
 .missing-banner { align-items: center; margin-bottom: 16px; }
 .missing-page > .callout { margin-bottom: 4px; }
+.missing-page > section { margin-top: 24px; }
 .mg-card { padding: 4px 16px; }
 .mg-row { display: flex; align-items: center; gap: 14px; min-height: 46px; border-bottom: 1px solid var(--border); }
 .mg-row:last-child { border-bottom: 0; }

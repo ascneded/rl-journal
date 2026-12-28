@@ -9,7 +9,7 @@ import { parseRlLog, RlLogReader, rlLogDirs, winePrefixes } from '../src/main/rl
 import { gameKey, type GamesLookup, type LogGame } from '../src/shared/games';
 import type { AppData, LiveMatchResult } from '../src/shared/model';
 import { createDefaultData, createSeason, dayOfGame, deleteMatch, normalizeData, setMatchResult } from '../src/renderer/lib/journal';
-import { addMissing, bringBack, compareGames, describeMissing, keepRemovedGames, logWaiting } from '../src/renderer/lib/missing';
+import { addMissing, bringBack, compareGames, describeMissing, gamesAfter, keepRemovedGames, logWaiting } from '../src/renderer/lib/missing';
 import { applyLiveMatch } from '../src/renderer/lib/sync';
 
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'rlj-v155-'));
@@ -359,6 +359,31 @@ describe('comparing', () => {
     expect(out.map((o) => o.outcome)).toEqual(['known', 'logged', 'not logged']);
     expect(entries(d)).toMatchObject([{ amount: 2, wins: 2 }]);
     expect(d.notifications).toHaveLength(1);
+  });
+});
+
+describe('a game that rightly was not logged', () => {
+  it('is not added from the log either', () => {
+    const d = journal();
+    const check = { found: true, games: [fromLog(1, 10), fromLog(2, 20)], open: [live(1, 10, { spectated: true }), live(2, 20), live(3, 30)] };
+    const done = logWaiting(d, check);
+    expect(done.map((o) => o.outcome)).toEqual(['not logged', 'logged', 'logged']);
+    const after = compareGames(d, gamesAfter(check, done), LATER);
+    expect(after).toEqual({ total: 2, logged: 2, missing: [] });
+    // Also when it's only found again later, with everything the app saw of it.
+    const m = describeMissing(d, fromLog(1, 10), { ...nothing, full: [live(1, 10, { spectated: true })] });
+    expect(addMissing(d, m)).toBe(false);
+    expect(d.matches).toHaveLength(2);
+  });
+
+  it('waits for a season when there is none for its day', () => {
+    const d = journal();
+    d.seasons = [];
+    const check = { found: false, games: [], open: [live(1, 10)] };
+    expect(logWaiting(d, check)[0].outcome).toBe('no season');
+    expect(compareGames(d, [fromLog(1, 10)], LATER).missing).toEqual([]);
+    createSeason(d, 26, '2026-12-27');
+    expect(compareGames(d, [fromLog(1, 10)], LATER).missing).toHaveLength(1);
   });
 });
 
