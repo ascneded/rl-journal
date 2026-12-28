@@ -26,6 +26,7 @@ import {
   type Section,
   type SessionSource,
   type Settings,
+  type ItemPlace,
   type TrainingPlace,
 } from '../../shared/model';
 import type { MapSort } from '../../shared/maps';
@@ -253,6 +254,7 @@ export function normalizeData(raw: any): AppData {
           for (const i of r.items) {
             delete (i as any).prior;
             if (i.clock !== undefined && !validClock(i.clock)) delete i.clock;
+            if (i.place !== undefined && !validItemPlace(i.place)) delete i.place;
           }
       }
     }
@@ -342,6 +344,8 @@ export function validPlace(p: unknown): TrainingPlace | undefined {
   if (kind !== 'map' || typeof file !== 'string' || !file) return undefined;
   return { kind, file, path: typeof path === 'string' ? path : '', name: typeof name === 'string' && name ? name : file };
 }
+
+export const validItemPlace = (p: unknown): ItemPlace | undefined => ((p as ItemPlace | undefined)?.kind === 'none' ? { kind: 'none' } : validPlace(p));
 
 /**
  * 1.8: each account's games get their own entry. Entries from before that already hold games from
@@ -1704,6 +1708,9 @@ export function tidyItem<T extends RoutineItem>(i: T): T {
   else out.kind = kind;
   if (kind === 'amount') out.amount = round2(Number(i.amount) || 0);
   else delete out.amount;
+  const place = validItemPlace(i.place);
+  if (place) out.place = place;
+  else delete out.place;
   return out;
 }
 
@@ -1825,7 +1832,7 @@ export function startRoutineOnDay(day: Day, routine: Routine): DayRoutine {
     id: uid(),
     routineId: routine.id,
     name: routine.name,
-    items: routine.items.map((i) => tidyItem({ id: uid(), activityId: i.activityId, kind: i.kind, minutes: i.minutes, amount: i.amount, note: i.note })),
+    items: routine.items.map((i) => tidyItem({ id: uid(), activityId: i.activityId, kind: i.kind, minutes: i.minutes, amount: i.amount, note: i.note, place: i.place })),
     startedAt: new Date().toISOString(),
     autoNext: true,
   };

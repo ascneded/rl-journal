@@ -1,5 +1,5 @@
 // Maps for trainings: which map (or Free Play) belongs to an activity, and what the overlay says about it.
-import type { Activity, AppData, LiveStatus, TrainingPlace } from '../../shared/model';
+import type { Activity, AppData, LiveStatus, RoutineItem, TrainingPlace } from '../../shared/model';
 import { OPEN_UNDERPASS, type MapItem, type MapJob, type MapsState } from '../../shared/maps';
 import type { OverlayPrompt } from '../../shared/prompt';
 import { activityById, childSections, createSection, findOrCreateActivity, sectionActivities, sectionOfActivity } from './journal';
@@ -23,6 +23,12 @@ export const placeOf = (m: MapItem): TrainingPlace => ({ kind: 'map', path: m.pa
 
 export function placeName(place: TrainingPlace, maps: MapItem[] = []) {
   return place.kind === 'freeplay' ? 'Free Play' : (findMap(maps, place)?.name ?? place.name);
+}
+
+/** Where a training in a routine is done: the map picked for it there, else the training's own. */
+export function itemPlace(item: Pick<RoutineItem, 'place'>, activity: Activity | undefined): TrainingPlace | undefined {
+  if (!item.place) return activity?.place;
+  return item.place.kind === 'none' ? undefined : item.place;
 }
 
 /** Can this activity have a map? (trainings and the user's own sections, not game modes) */
@@ -208,10 +214,10 @@ export function prepare(data: AppData, activity: Activity | undefined, maps: Map
   if (!map) return { do: 'missing', name: place.name };
   if (maps.underpass === 'custom' && maps.loadedId === map.id) {
     if (inFreeplay(status) && playingLoaded(status, maps)) return { do: 'nothing' };
-    return { do: 'go', prompt: loadedPrompt(map.name, `go-${activity.id}`) };
+    return { do: 'go', prompt: loadedPrompt(map.name, `go-${activity.id}-${map.id}`) };
   }
   if (mode === 'ask') {
-    return { do: 'ask', map, prompt: { id: `ask-${activity.id}`, kind: 'map-ask', tone: 'ask', title: `Load ${map.name}?`, body: `For ${activity.name}`, accept: 'Load it' } };
+    return { do: 'ask', map, prompt: { id: `ask-${activity.id}-${map.id}`, kind: 'map-ask', tone: 'ask', title: `Load ${map.name}?`, body: `For ${activity.name}`, accept: 'Load it' } };
   }
   return { do: 'load', map };
 }

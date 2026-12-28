@@ -11,13 +11,15 @@ export function Modal(props: {
   wide?: boolean;
 }) {
   const { onClose } = props;
+  const back = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // Escape only closes the window on top (a map picked from inside the routine editor, say), not the ones under it.
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && [...document.querySelectorAll('.modal-backdrop')].pop() === back.current && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div ref={back} className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${props.wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={props.title}>
         <div className="modal-head">
           <div>

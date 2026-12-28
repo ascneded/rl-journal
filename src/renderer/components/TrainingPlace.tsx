@@ -1,9 +1,10 @@
 // The map (or Free Play) a training is done in: pick it, see it, load it.
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Car, Map as MapIcon, MapPin, Search, X } from 'lucide-react';
 import { useStore } from '../store';
 import { searchMaps, sortMaps, type MapItem } from '../../shared/maps';
-import type { Activity, AppData, TrainingPlace } from '../../shared/model';
+import type { Activity, AppData, ItemPlace, TrainingPlace } from '../../shared/model';
 import { activityById, sectionActivities, sectionLabel, sortedSections } from '../lib/journal';
 import { canHavePlace, findMap, hueOf, placeName, placeOf } from '../lib/maps';
 import { Modal } from './ui';
@@ -30,31 +31,51 @@ export function setPlace(d: AppData, activityId: string, place: TrainingPlace | 
 export function PlaceModal({ activityId, onClose }: { activityId: string; onClose: () => void }) {
   const data = useStore((s) => s.data);
   const mutate = useStore((s) => s.mutate);
+  const act = activityById(data, activityId);
+  if (!act) return null;
+  return <PlacePicker title={`Where do you train ${act.name}?`} current={act.place} onPick={(p) => mutate((d) => setPlace(d, activityId, p?.kind === 'none' ? undefined : p))} onClose={onClose} />;
+}
+
+/**
+ * The list to pick from. `routine` = for one training in a routine: nothing picked means `routine.usual`, the
+ * training's own map, and only when it has one there's a "No map" to go without it.
+ */
+function PlacePicker({ title, current, routine, onPick, onClose }: { title: string; current?: ItemPlace; routine?: { usual?: TrainingPlace }; onPick: (p: ItemPlace | undefined) => void; onClose: () => void }) {
+  const data = useStore((s) => s.data);
   const navigate = useStore((s) => s.navigate);
   const maps = useStore((s) => s.maps);
   const [query, setQuery] = useState('');
-  const act = activityById(data, activityId);
-  if (!act) return null;
-  const current = act.place;
-  const used = findMap(maps.maps, current);
+  const usual = routine?.usual;
+  const used = current?.kind === 'map' ? findMap(maps.maps, current) : undefined;
   const list = searchMaps(sortMaps(maps.maps, data.settings.mapSort), query);
-  const pick = (place: TrainingPlace | undefined) => {
-    mutate((d) => setPlace(d, activityId, place));
+  const pick = (place: ItemPlace | undefined) => {
+    onPick(place);
     onClose();
   };
   return (
     <Modal
-      title={`Where do you train ${act.name}?`}
+      title={title}
       subtitle={
         data.settings.trainingMaps === 'off'
           ? 'Maps aren’t loaded when a training starts right now (you can change that on the Maps page).'
+          : routine
+          ? `Only for this training in this routine. When the routine gets to it, its map is loaded${data.settings.trainingMaps === 'ask' ? ' after asking you' : ''}.`
           : `When you start this training, or a routine moves on to it, its map is loaded${data.settings.trainingMaps === 'ask' ? ' after asking you' : ''}.`
       }
       onClose={onClose}
       wide
     >
       <div className="place-basic">
-        <button className={`place-option ${!current ? 'on' : ''}`} onClick={() => pick(undefined)}>
+        {usual && (
+          <button className={`place-option ${!current ? 'on' : ''}`} onClick={() => pick(undefined)}>
+            <PlaceIcon place={usual} size={16} />
+            <span>
+              <b>As usual</b>
+              <small>{placeName(usual, maps.maps)}</small>
+            </span>
+          </button>
+        )}
+        <button className={`place-option ${current?.kind === 'none' || (!current && !usual) ? 'on' : ''}`} onClick={() => pick(usual ? { kind: 'none' } : undefined)}>
           <X size={16} />
           <span>
             <b>Nothing</b>
@@ -95,16 +116,18 @@ export function PlaceModal({ activityId, onClose }: { activityId: string; onClos
         </>
       ) : (
         <div className="muted small">
-          To pick a workshop map, set up your maps first.{' '}
-          <button
-            className="crumb-btn"
-            onClick={() => {
-              onClose();
-              navigate({ name: 'maps' });
-            }}
-          >
-            Open Maps
-          </button>
+          To pick a workshop map, set up your maps {routine ? 'on the Maps page first (save this routine before you go there).' : 'first.'}{' '}
+          {!routine && (
+            <button
+              className="crumb-btn"
+              onClick={() => {
+                onClose();
+                navigate({ name: 'maps' });
+              }}
+            >
+              Open Maps
+            </button>
+          )}
         </div>
       )}
     </Modal>
@@ -127,6 +150,22 @@ export function PlaceButton({ activity }: { activity: Activity }) {
         <PlaceIcon place={activity.place} size={14} />
       </button>
       {open && <PlaceModal activityId={activity.id} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** In the routine editor: the map of one training in the routine. */
+export function ItemPlaceButton({ name, usual, place, onPick }: { name: string; usual?: TrainingPlace; place?: ItemPlace; onPick: (p: ItemPlace | undefined) => void }) {
+  const maps = useStore((s) => s.maps.maps);
+  const [open, setOpen] = useState(false);
+  const shown = place?.kind === 'none' ? undefined : (place ?? usual);
+  const label = shown ? placeName(shown, maps) : place ? 'No map' : 'Add a map';
+  return (
+    <>
+      <button className={`btn small ghost item-place ${shown ? 'has-place' : ''}`} title={shown ? `Trained in ${label}. Click to change` : 'Pick a map (or Free Play) for this training in this routine'} onClick={() => setOpen(true)}>
+        <PlaceIcon place={shown} size={13} /> <span className="ellipsis">{label}</span>
+      </button>
+      {open && createPortal(<PlacePicker title={`Map for ${name} in this routine`} current={place} routine={{ usual }} onPick={onPick} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
@@ -161,20 +200,20 @@ export function PlaceLine({ activityId }: { activityId: string }) {
 }
 
 /** The map of a training in a routine. With `onLoad` it's a button that loads it now. */
-export function PlaceChip({ activity, onLoad }: { activity: Activity; onLoad?: () => void }) {
+export function PlaceChip({ place, onLoad }: { place?: TrainingPlace; onLoad?: () => void }) {
   const maps = useStore((s) => s.maps);
-  if (!activity.place) return null;
-  const name = placeName(activity.place, maps.maps);
-  const map = findMap(maps.maps, activity.place);
+  if (!place) return null;
+  const name = placeName(place, maps.maps);
+  const map = findMap(maps.maps, place);
   const loaded = !!map && maps.loadedId === map.id;
   const inner = (
     <>
-      <PlaceIcon place={activity.place} size={12} />
+      <PlaceIcon place={place} size={12} />
       <span className="ellipsis">{name}</span>
     </>
   );
   if (!onLoad) return <span className="place-chip" title={`Trained in ${name}`}>{inner}</span>;
-  const title = activity.place.kind === 'freeplay' ? 'Trained in Free Play' : loaded ? `${name} is loaded` : `Load ${name} now`;
+  const title = place.kind === 'freeplay' ? 'Trained in Free Play' : loaded ? `${name} is loaded` : `Load ${name} now`;
   return (
     <button className={`place-chip ${loaded ? 'loaded' : ''}`} title={title} onClick={onLoad}>
       {inner}

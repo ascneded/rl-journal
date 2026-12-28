@@ -22,8 +22,9 @@ import {
 } from '../lib/journal';
 import { uid } from '../lib/format';
 import { afterRoutineAdded } from '../lib/routineTimer';
-import { PlaceChip } from '../components/TrainingPlace';
-import type { Routine, RoutineItem, RoutineItemKind } from '../../shared/model';
+import { ItemPlaceButton, PlaceChip } from '../components/TrainingPlace';
+import { itemPlace } from '../lib/maps';
+import type { ItemPlace, Routine, RoutineItem, RoutineItemKind } from '../../shared/model';
 
 const NEW = '__new__';
 
@@ -36,6 +37,7 @@ interface DraftItem {
   /** The user picked the kind themselves (picking an activity no longer changes it). */
   kindTouched?: boolean;
   note: string;
+  place?: ItemPlace;
   /** For a new activity typed in the editor. */
   newName?: string;
   newSectionId?: string;
@@ -76,7 +78,7 @@ export function RoutinesPage() {
 
   const duplicate = (r: Routine) =>
     mutate((d) => {
-      createRoutine(d, `${r.name} (copy)`, r.items.map(({ activityId, kind, minutes, amount, note }) => ({ activityId, kind, minutes, amount, note })));
+      createRoutine(d, `${r.name} (copy)`, r.items.map(({ id: _id, ...i }) => i));
     });
 
   return (
@@ -138,7 +140,7 @@ export function RoutinesPage() {
                         {a?.name ?? 'Deleted activity'}
                         {i.note && <span className="muted"> · {i.note}</span>}
                       </span>
-                      {a?.place && <PlaceChip activity={a} />}
+                      {a && <PlaceChip place={itemPlace(i, a)} />}
                       <b className={itemKind(i) === 'stopwatch' ? 'muted' : undefined}>{fmtItemPlan(i)}</b>
                     </div>
                   );
@@ -196,6 +198,7 @@ function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose: () =>
             kindTouched: true,
             value: kind === 'time' ? String(i.minutes) : kind === 'amount' ? String(i.amount ?? '') : '',
             note: i.note ?? '',
+            place: i.place,
             newSectionId: sections[0]?.id,
           };
         })
@@ -223,6 +226,7 @@ function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose: () =>
     minutes: i.kind === 'time' ? Math.round(Number(i.value) * 100) / 100 : 0,
     amount: i.kind === 'amount' ? Math.round(Number(i.value) * 100) / 100 : undefined,
     note: i.note.trim() || undefined,
+    place: i.place,
   });
   const length = routineLengthLabel(filled.filter(itemOk).map((i) => ({ ...asItem(i, i.activityId), id: i.key })));
 
@@ -338,12 +342,21 @@ function RoutineEditor({ routine, onClose }: { routine?: Routine; onClose: () =>
                   </select>
                 </div>
               )}
-              <input
-                className="input small-input"
-                placeholder="Note (optional), e.g. focus on recoveries"
-                value={i.note}
-                onChange={(e) => update(i.key, { note: e.target.value })}
-              />
+              <div className="row" style={{ gap: 6 }}>
+                <input
+                  className="input small-input"
+                  style={{ flex: 1, minWidth: 0 }}
+                  placeholder="Note (optional), e.g. focus on recoveries"
+                  value={i.note}
+                  onChange={(e) => update(i.key, { note: e.target.value })}
+                />
+                <ItemPlaceButton
+                  name={(i.activityId === NEW ? i.newName?.trim() : activityById(data, i.activityId)?.name) || 'this training'}
+                  usual={activityById(data, i.activityId)?.place}
+                  place={i.place}
+                  onPick={(place) => update(i.key, { place })}
+                />
+              </div>
             </div>
             <div className="stack" style={{ gap: 2 }}>
               <button className="icon-btn" title="Move up" aria-label="Move up" disabled={idx === 0} onClick={() => move(idx, -1)}>

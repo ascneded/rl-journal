@@ -81,7 +81,7 @@ export async function startRoutineItemTimer(ref: RoutineItemRef, ask = true, rea
     routine: { dayRoutineId: dr.id, itemId: item.id },
   });
   // Its map (or Free Play), if it has one.
-  prepareTraining(act.id);
+  prepareTraining(act.id, false, item);
   return true;
 }
 

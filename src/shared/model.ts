@@ -25,6 +25,9 @@ export interface Section {
 /** What a training is done in: Free Play, or a map from the maps folder (found by its path, else its file name). */
 export type TrainingPlace = { kind: 'freeplay' } | { kind: 'map'; path: string; file: string; name: string };
 
+/** 1.54: the same for one training in a routine, which can also say "no map here". */
+export type ItemPlace = TrainingPlace | { kind: 'none' };
+
 export interface Activity {
   id: string;
   sectionId: string;
@@ -116,6 +119,8 @@ export interface RoutineItem {
   /** Planned count for 'amount' items. */
   amount?: number;
   note?: string;
+  /** 1.54 (owner's wish): the map for this training in this routine. Missing: the training's own map, if it has one. */
+  place?: ItemPlace;
 }
 
 /** A saved training routine, e.g. "Warm-up": Freeplay 10 min, Aerials 15 min, … */

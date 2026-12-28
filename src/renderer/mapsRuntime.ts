@@ -1,13 +1,13 @@
 // Runs the map loader and Free Play tracking from the app window: keeps the maps state in the store, loads the map
 // of a training when it starts, offers to track Free Play, and decides what the overlay says about all of it.
 import { padComboLabel } from '../shared/pad';
-import type { LiveStatus } from '../shared/model';
+import type { LiveStatus, RoutineItem } from '../shared/model';
 import type { MapItem, MapsState } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
 import { isRunning } from '../shared/timer';
 import { activityById, currentDate, ensureSyncDay, sectionById, sectionLabel } from './lib/journal';
 import { notify } from './lib/sync';
-import { ensureFreeplayActivity, freeplayActivity, FreeplayFollower, FreeplayWatch, inFreeplay, jobPrompt, prepare } from './lib/maps';
+import { ensureFreeplayActivity, freeplayActivity, FreeplayFollower, FreeplayWatch, inFreeplay, itemPlace, jobPrompt, prepare } from './lib/maps';
 import { shortcutLabel } from './lib/shortcut';
 import { useStore } from './store';
 
@@ -56,11 +56,12 @@ function loadForTraining(map: MapItem) {
 
 /**
  * A training starts (by hand, or the routine moved on to it): load its map or say where to go. `now` = the user
- * asked for it, so it's loaded whatever the setting says.
+ * asked for it, so it's loaded whatever the setting says. `item` = the routine item it is, which can have its own map.
  */
-export function prepareTraining(activityId: string, now = false) {
+export function prepareTraining(activityId: string, now = false, item?: RoutineItem) {
   const { data, maps, liveStatus, toast, prompt } = useStore.getState();
-  const p = prepare(data, activityById(data, activityId), maps, liveStatus, now);
+  const act = activityById(data, activityId);
+  const p = prepare(data, act && item ? { ...act, place: itemPlace(item, act) } : act, maps, liveStatus, now);
   const job = maps.job;
   const loading = job && job.source === 'training' && (job.phase === 'copying' || job.phase === 'waiting') ? job : null;
   const same = p.do === 'load' && loading?.mapId === p.map.id;

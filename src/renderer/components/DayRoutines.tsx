@@ -28,6 +28,7 @@ import { confirmDialog, Modal, NumberInput } from './ui';
 import { displayMs, fmtClock, isCount, isEnded, isReady, isRunning } from '../../shared/timer';
 import { AddTimeButtons, useTick } from './TimerPill';
 import { PlaceChip } from './TrainingPlace';
+import { itemPlace } from '../lib/maps';
 import { prepareTraining } from '../mapsRuntime';
 import type { Day, DayRoutine, DayRoutineItem, Season } from '../../shared/model';
 import type { RoutineItemState } from '../lib/journal';
@@ -116,7 +117,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
     const d = findSeason(s.data, season.id)?.days.find((x) => x.id === day.id);
     const list = d ? findDayRoutine(d, dr.id) : undefined;
     const n = d && list ? nextRoutineItem(d, list) : undefined;
-    if (n) prepareTraining(n.activityId);
+    if (n) prepareTraining(n.activityId, false, n);
   };
 
   const logAmount = () => {
@@ -222,7 +223,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
                   ) : null}
                 </div>
               </div>
-              {act?.place && !st.done && !isLogging && <PlaceChip activity={act} onLoad={() => prepareTraining(act.id, true)} />}
+              {act && !st.done && !isLogging && <PlaceChip place={itemPlace(item, act)} onLoad={() => prepareTraining(act.id, true, item)} />}
               {isLogging ? (
                 <div className="row" style={{ gap: 4 }}>
                   <div className="input-suffix small-suffix" style={{ width: 92 }}>

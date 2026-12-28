@@ -4246,6 +4246,19 @@ button.badge.open-badge:hover {
   background: color-mix(in srgb, var(--blue) 14%, transparent);
 }
 
+.item-place {
+  max-width: 220px;
+  flex-shrink: 0;
+}
+
+.item-place svg {
+  flex-shrink: 0;
+}
+
+.item-place.has-place {
+  color: var(--blue-text);
+}
+
 .place-line {
   display: flex;
   align-items: center;
@@ -5827,3 +5840,8 @@ button.place-chip:hover {
 .fs-mine td { border-top: 0; padding-top: 2px; font-size: 13px; }
 .fs-mine td:first-child { padding-left: 28px; }
 .fs-facts { display: grid; gap: 6px; margin: 14px 0 0; list-style-position: inside; }
+
+/* 1.54: more trainings in a routine have a map: leave room for their names. */
+.routine-item .place-chip {
+  max-width: 112px;
+}
