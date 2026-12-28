@@ -3,7 +3,7 @@
 // simply still different, and goes out the next time.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { changedDays, dayKey, LB_ASK, LB_PORT, type LbBoard, type LbFound, type LbPlayer, type LbRow, type LbStatus, type LbSummary, type LbToday } from '../shared/leaderboard';
+import { changedDays, dayKey, openKey, LB_ASK, LB_PORT, type LbBoard, type LbFound, type LbPlayer, type LbRow, type LbStatus, type LbSummary, type LbToday } from '../shared/leaderboard';
 
 export interface LbFile {
   /** The key this PC got when signing in. */
@@ -13,6 +13,8 @@ export interface LbFile {
   level?: number;
   lastSent?: string;
   sent?: Record<string, string>;
+  /** 1.52: the day you're on, as last sent. */
+  open?: string;
   /** 1.44: others may see the profile. Unset for players who joined before it existed, until they say yes. */
   share?: boolean;
   /** Hash of the profile as last sent. */
@@ -173,6 +175,7 @@ export class Leaderboard {
       // Just joined: everything goes out (again). The join page says the profile is shared; hiding it is remembered.
       this.file.joined = true;
       this.file.sent = {};
+      delete this.file.open;
       this.file.share ??= true;
       this.sentProfile = undefined;
       delete this.file.profileKey;
@@ -235,16 +238,20 @@ export class Leaderboard {
       if (session !== this.session) return;
       await this.sendProfile(this.latest.profile);
       while (this.latest && session === this.session) {
-        const { level, days } = this.latest;
-        const todo = changedDays(days, this.file.sent ?? {}).slice(0, BATCH);
+        const { level, days, open } = this.latest;
+        const changed = changedDays(days, this.file.sent ?? {});
+        const todo = changed.slice(0, BATCH);
+        // Ending a day can decide its MVP, so its scores have to be there first.
+        const day = changed.length === todo.length ? open : undefined;
         const recent = Date.now() - Date.parse(this.file.lastSent ?? '') < HEARTBEAT;
-        if (!todo.length && level === this.file.level && recent) break;
+        if (!todo.length && level === this.file.level && openKey(open) === (this.file.open ?? '') && recent) break;
         this.waiting = true;
-        await this.ask('/send', { level, days: todo });
+        await this.ask('/send', { level, days: todo, ...(day ? { open: day } : {}) });
         if (session !== this.session) return;
         // Only what the server took counts as sent.
         this.file.sent = { ...this.file.sent, ...Object.fromEntries(todo.map((d) => [d.date, dayKey(d)])) };
         this.file.level = level;
+        if (day) this.file.open = openKey(day);
         this.file.lastSent = new Date().toISOString();
         await this.deps.save(this.file);
       }

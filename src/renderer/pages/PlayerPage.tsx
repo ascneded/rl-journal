@@ -13,6 +13,7 @@ import { fmtNum, fmtPct } from '../lib/format';
 import { RankEmblem } from '../components/RankEmblem';
 import { TitleText } from '../components/PlayerTitle';
 import { MvpCount } from '../components/LeaderboardCells';
+import { FriendStats } from '../components/FriendStats';
 import { EmptyState } from '../components/ui';
 
 export function PlayerPage({ name }: { name: string }) {
@@ -50,7 +51,7 @@ export function PlayerPage({ name }: { name: string }) {
 
 export function PlayerProfile({ p }: { p: LbPlayer }) {
   const rank = rankDef(p.level);
-  const friend = useStore((s) => !!p.tag && !!s.data.friends?.some((f) => f.playerId === p.tag));
+  const friend = useStore((s) => (p.tag && !p.me ? s.data.friends?.find((f) => f.playerId === p.tag) : undefined));
   const mutate = useStore((s) => s.mutate);
   const most = Math.max(1, ...p.activities.map((a) => a.hours));
   return (
@@ -128,6 +129,8 @@ export function PlayerProfile({ p }: { p: LbPlayer }) {
           <div className="muted small">{p.shared ? 'No training logged yet.' : p.me ? "You don't show your full profile. You can turn it on on the Leaderboard page." : `${p.name} doesn't show this.`}</div>
         )}
       </div>
+
+      {friend && <FriendStats friend={friend} />}
     </div>
   );
 }

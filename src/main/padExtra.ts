@@ -68,10 +68,15 @@ export interface FoundPad {
   pcMode: boolean;
 }
 
+/** Whether a GameSir device is a Tarantula in PC mode, by its product number and what it calls itself. */
+export type PcMode = (product: number, name?: string) => boolean;
+
 /** What talks to the controller; replaced in tests. */
 export interface PadIo {
   /** GameSir devices: all that aren't in PC mode, and the button channel of those that are. */
-  find(pcMode: (product: number) => boolean): FoundPad[];
+  find(pcMode: PcMode): FoundPad[];
+  /** GameSir's devices as the system lists them, for the log. */
+  describe?(): string[];
   open(name: string): number;
   /** One report, or 0 when there's none waiting. Throws when the controller is gone. */
   read(fd: number, buffer: Buffer): number;
@@ -85,10 +90,11 @@ export function findHidraw(list: () => string[], info: (name: string, file: stri
     const out: FoundPad[] = [];
     for (const name of list()) {
       try {
-        const id = /^HID_ID=[0-9a-f]+:([0-9a-f]+):([0-9a-f]+)/im.exec(info(name, 'uevent').toString('utf8'));
+        const uevent = info(name, 'uevent').toString('utf8');
+        const id = /^HID_ID=[0-9a-f]+:([0-9a-f]+):([0-9a-f]+)/im.exec(uevent);
         if (!id || parseInt(id[1], 16) !== GAMESIR) continue;
         const product = parseInt(id[2], 16);
-        const pc = pcMode(product);
+        const pc = pcMode(product, /^HID_NAME=(.*)$/m.exec(uevent)?.[1]);
         if (!pc || hasButtonChannel(info(name, 'report_descriptor'))) out.push({ name, product, pcMode: pc });
       } catch {
         // unplugged meanwhile
@@ -123,7 +129,8 @@ const linuxIo: PadIo = {
   close: (fd) => fs.closeSync(fd),
 };
 
-const inPcMode = (product: number) => PC_MODE.includes(product);
+/** Also a Tarantula with a number we don't know yet. */
+const inPcMode: PcMode = (product, name) => PC_MODE.includes(product) || (!OTHER_MODE.includes(product) && /tarantula/i.test(name ?? ''));
 
 /** Other GameSir controllers don't have these buttons. */
 const isTarantula = (p: FoundPad) => p.pcMode || OTHER_MODE.includes(p.product);
@@ -204,9 +211,10 @@ export class PadExtraReader {
     const state = this.pads.length ? 'open' : denied ? 'denied' : found.length ? 'other-mode' : 'none';
     // For the log: also a GameSir controller that isn't one of these.
     const products = [...new Set(all.map((f) => f.product.toString(16)))].join(' ');
-    if (products && this.logged !== `${state} ${products}`) {
-      this.logged = `${state} ${products}`;
-      this.log('controller extra buttons', { state, products });
+    const channels = this.io.describe?.().join(', ') || undefined;
+    if ((products || channels) && this.logged !== `${state} ${products} ${channels}`) {
+      this.logged = `${state} ${products} ${channels}`;
+      this.log('controller extra buttons', { state, products, channels });
     }
     this.update(state, this.held);
   }

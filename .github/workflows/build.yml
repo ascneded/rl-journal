@@ -130,6 +130,59 @@ jobs:
           if-no-files-found: ignore
           path: controller-shots/
 
+  # The shortcuts of an Xbox-type controller (a GameSir Tarantula 8K is one) on Windows while another window is in front,
+  # with a pretend one made by a real driver. On Windows 11 (ARM): GitHub's other Windows machines are servers without
+  # the Xbox controller driver. The app there is the same x64 one.
+  xbox:
+    runs-on: windows-11-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          architecture: x64
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Pretend controller driver
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe -OutFile vigem.exe
+          if ((Get-FileHash vigem.exe).Hash -ne '89220A7865076B342892F98865F3499FB7C4CFD673159E89D352C360FD014C6A') { throw 'another file than expected' }
+          Start-Process ./vigem.exe -ArgumentList '/exenoui','/qn','/norestart' -Wait
+          node scripts/ci-virtual-xbox.cjs
+
+      # GitHub's Windows 11 machine starts with the "Microsoft account" screen over everything.
+      - name: Close the setup screen of the machine
+        shell: pwsh
+        run: |
+          Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int pid);'
+          foreach ($i in 1..5) {
+            $id = 0; [void][W.U]::GetWindowThreadProcessId([W.U]::GetForegroundWindow(), [ref]$id)
+            $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+            "in front: $($p.ProcessName) $id"
+            if ($p.ProcessName -notmatch 'WWAHost|CloudExperienceHost|UserOOBEBroker|SearchHost|StartMenuExperienceHost') { break }
+            Stop-Process -Id $id -Force
+            Start-Sleep 2
+          }
+
+      - name: Controller check
+        shell: pwsh
+        run: |
+          npx electron --version
+          node scripts/ci-xbox-check.mjs node_modules/electron/dist/electron.exe xbox-shots .
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-xbox-shots
+          if-no-files-found: ignore
+          path: xbox-shots/
+
   # The Linux desktop the app is made for: CachyOS with KDE on Wayland, Rocket League through Heroic (XWayland).
   cachyos:
     needs: build
@@ -162,7 +215,7 @@ jobs:
           path: cachyos-shots/
 
   release:
-    needs: [build, controller, cachyos]
+    needs: [build, controller, xbox, cachyos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

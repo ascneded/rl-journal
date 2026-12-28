@@ -27,6 +27,12 @@ export interface PadExtraInfo {
   state: PadExtraState;
   held: number[];
 }
+/** Windows: the Xbox-type controllers (main/xinput.ts), by the browser's button numbers. */
+export interface XboxInfo {
+  /** How many are connected. */
+  count: number;
+  held: number[];
+}
 /** Lets the person at the computer read GameSir controllers (Linux). Works in bash, zsh and fish. */
 export const PAD_RULE_COMMAND =
   `echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3537", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-rl-journal-gamesir.rules && sudo udevadm control --reload-rules && sudo udevadm trigger`;

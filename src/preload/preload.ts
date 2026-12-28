@@ -51,6 +51,8 @@ const api = {
   padSeen: (info: unknown) => ipcRenderer.send('pad:seen', info),
   padExtra: (on: boolean) => ipcRenderer.send('pad:extra', on),
   onPadExtra: on('pad:extra'),
+  padXbox: (on: boolean) => ipcRenderer.send('pad:xbox', on),
+  onPadXbox: on('pad:xbox'),
   awaySupported: () => ipcRenderer.invoke('away:supported') as Promise<boolean>,
   fetchSeasons: () => ipcRenderer.invoke('seasons:fetch'),
   iconGet: () => ipcRenderer.invoke('icon:get'),

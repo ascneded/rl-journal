@@ -1,7 +1,7 @@
 // 1.43: the shared leaderboard's online part, a Cloudflare Worker with a D1 database.
 // Discord only tells it who somebody is: it asks for the Discord id, keeps that, and throws the Discord keys away.
 // A player can only change their own rows. Others see totals and averages, and (1.50) the day that's going on now and
-// the MVP of the day before; nobody can read anybody's older days.
+// the MVP of the day before (1.52: and who still has to end that day); nobody can read anybody's older days.
 import { currentSeason, seasonCalendar } from '../src/shared/rlSeasons';
 import { LB_ACCOUNTS, LB_ACTIVITIES, LB_ASK, LB_FROM, LB_GAME_POINTS, LB_MVP_FROM, LB_PICTURE_MAX, LB_PORT, lbPoints, type LbToday } from '../src/shared/leaderboard';
 
@@ -133,10 +133,20 @@ export function cleanDays(raw: unknown, now = Date.now()) {
   return [...out.values()];
 }
 
+/** 1.52: the day the player is on, and the moment it ends by itself (null: only when they press End day). */
+export function cleanOpen(raw: any, now = Date.now()): { date: string; ends: number | null } | null {
+  const date = raw?.date;
+  if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || Number.isNaN(Date.parse(date)) || date > isoDay(now + 2 * DAY)) return null;
+  const start = Date.parse(date);
+  const ends = raw.ends;
+  return { date, ends: Number.isInteger(ends) && ends > start - DAY && ends < start + 4 * DAY ? ends : null };
+}
+
 /** The rank and some days' totals. A day sent again replaces what it had, so nothing counts twice. */
 async function send(id: string, body: any, env: Env) {
   if (!(await env.DB.prepare('SELECT 1 AS ok FROM players WHERE id = ?').bind(id).first())) throw new Refuse('NOT_JOINED');
   const days = cleanDays(body.days);
+  const open = cleanOpen(body.open);
   const season = currentSeason(seasonCalendar(), isoDay(Date.now()));
   const sum = (col: string, from: string) => `(SELECT COALESCE(SUM(${col}), 0) FROM days WHERE player_id = ?1 AND date >= ${from})`;
   const cols = ['minutes', 'games', 'wins', 'losses'];
@@ -150,7 +160,10 @@ async function send(id: string, body: any, env: Env) {
     env.DB.prepare(
       `UPDATE players SET level = ?2, updated_at = ?3, season = ?4, ${cols.map((c) => `${c} = ${sum(c, '?6')}, s_${c} = ${sum(c, '?5')}`).join(', ')} WHERE id = ?1`,
     ).bind(id, Math.max(1, whole(body.level, 10)), new Date().toISOString(), season?.number ?? 0, season?.start ?? '9999', LB_FROM),
+    ...(open ? [env.DB.prepare('INSERT INTO open_days (player_id, date, ends) VALUES (?1, ?2, ?3) ON CONFLICT (player_id) DO UPDATE SET date = excluded.date, ends = excluded.ends').bind(id, open.date, open.ends)] : []),
   ]);
+  // Was this the last one to end the day? Then it's decided now.
+  await settleMvps(env);
   return { ok: true };
 }
 
@@ -177,19 +190,33 @@ export function dayAverages(
 /** Best day first: points, then training, then who joined first. */
 const BEST = `d.minutes + ${LB_GAME_POINTS} * d.games DESC, d.minutes DESC, p.joined_at, p.id`;
 
+/** The moment `plus` days after the day `date` starts in UTC, in ms (SQL). */
+const after = (date: string, plus: number) => `(julianday(${date}) - 2440587.5 + ${plus}) * ${DAY}`;
+
 /**
- * Gives every day that's over its MVP, once. A day is over at noon UTC the day after: then it's over in every time
- * zone, and what was played just before midnight had time to arrive.
+ * 1.52 (wish): is the day `date` still waiting for this player? (SQL; p = the player, o = the day they're on.)
+ * Yes until they end it: with End day, or at the time their days end by themselves. Until noon UTC the day after, when
+ * the day is over in every time zone, that's everyone who used the app in the last week. From then on only players who
+ * did something that day. Apps older than 1.52 don't tell which day they're on: they're waited for until that noon.
  */
+const WAITS = (date: string, now: string) => `
+  p.hidden = 0 AND NOT COALESCE(o.date > ${date} OR o.ends + (julianday(${date}) - julianday(o.date)) * ${DAY} <= ${now}, 0)
+  AND CASE WHEN ${now} < ${after(date, 1.5)} THEN julianday(p.updated_at) > ${now} / ${DAY}.0 + 2440587.5 - 7
+    ELSE o.date IS NOT NULL AND EXISTS (SELECT 1 FROM days x WHERE x.player_id = p.id AND x.date = ${date}) END`;
+
+/** Gives every day that everyone has ended its MVP, once. After noon UTC two days later it isn't waited any longer. */
 async function settleMvps(env: Env, now = Date.now()) {
   await env.DB.prepare(
     `INSERT OR IGNORE INTO mvps (date, player_id, minutes, games)
      SELECT date, player_id, minutes, games FROM (
        SELECT d.*, ROW_NUMBER() OVER (PARTITION BY d.date ORDER BY ${BEST}) AS place FROM days d JOIN players p ON p.id = d.player_id
-       WHERE p.hidden = 0 AND d.date >= ?1 AND d.date > COALESCE((SELECT MAX(date) FROM mvps), '') AND d.date <= ?2
+       WHERE p.hidden = 0 AND d.date >= ?1 AND d.date > COALESCE((SELECT MAX(date) FROM mvps), '')
+         AND (?2 >= ${after('d.date', 2.5)} OR d.date NOT IN (
+           SELECT t.date FROM (SELECT DISTINCT date FROM days WHERE date >= ?1) t JOIN players p LEFT JOIN open_days o ON o.player_id = p.id WHERE ${WAITS('t.date', '?2')}
+         ))
      ) WHERE place = 1`,
   )
-    .bind(LB_MVP_FROM, isoDay(now - 1.5 * DAY))
+    .bind(LB_MVP_FROM, now)
     .run();
 }
 
@@ -215,11 +242,18 @@ export async function today(id: string, body: any, env: Env, now = Date.now()): 
           .bind(id, before)
           .first()
       : null);
+  // Who still has to end that day.
+  const { results: waiting } =
+    given || !last
+      ? { results: [] }
+      : await env.DB.prepare(`SELECT p.name, p.id = ?1 AS me FROM players p LEFT JOIN open_days o ON o.player_id = p.id WHERE ${WAITS('?2', '?3')} ORDER BY me DESC, p.updated_at DESC LIMIT 50`)
+          .bind(id, before, now)
+          .all();
   const { results: won } = await env.DB.prepare('SELECT date, minutes, games FROM mvps WHERE player_id = ? ORDER BY date DESC LIMIT 30').bind(id).all();
   return {
     date,
     rows: results.map((r) => ({ ...r, me: !!r.me, points: lbPoints(r) })),
-    ...(last && !last.hidden ? { last: { date: before, name: last.name, me: !!last.me, minutes: last.minutes, games: last.games, points: lbPoints(last), final: !!given } } : {}),
+    ...(last && !last.hidden ? { last: { date: before, name: last.name, me: !!last.me, minutes: last.minutes, games: last.games, points: lbPoints(last), final: !!given, ...(given ? {} : { waiting: waiting.map((w) => ({ name: w.name, me: !!w.me })) }) } } : {}),
     won: won.map((w) => ({ ...w, points: lbPoints(w) })),
     total: results.find((r) => r.me)?.mvps ?? 0,
   };
@@ -337,7 +371,7 @@ async function player(id: string, body: any, env: Env) {
 
 /** Deletes everything about the player. */
 async function leave(id: string, env: Env) {
-  await env.DB.batch(['days WHERE player_id', 'profiles WHERE player_id', 'accounts WHERE player_id', 'tags WHERE player_id', 'mvps WHERE player_id', 'players WHERE id', 'sessions WHERE discord_id', 'logins WHERE discord_id'].map((t) => env.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
+  await env.DB.batch(['days WHERE player_id', 'profiles WHERE player_id', 'accounts WHERE player_id', 'tags WHERE player_id', 'mvps WHERE player_id', 'open_days WHERE player_id', 'players WHERE id', 'sessions WHERE discord_id', 'logins WHERE discord_id'].map((t) => env.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
   return { ok: true };
 }
 

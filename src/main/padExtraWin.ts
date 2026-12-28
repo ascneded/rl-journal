@@ -15,14 +15,19 @@ export function gamesirProduct(devicePath: string): number | null {
   return m ? parseInt(m[1], 16) : null;
 }
 
-/** Is it the channel with the buttons: on a vendor page, with 64-byte reports both ways? */
-export const isButtonChannel = (caps: HidCaps | null) => !!caps && caps.usagePage >= 0xff00 && caps.input >= 62 && caps.output >= 2;
+/**
+ * Is it the channel with the buttons: on a vendor page, with 64-byte reports? Windows makes a device of its own of every
+ * group of reports, so what the controller sends and what it's sent can be two of them; then both are used.
+ */
+export const isButtonChannel = (caps: HidCaps | null) => !!caps && caps.usagePage >= 0xff00 && (caps.input >= 62 || caps.output >= 62);
 
 export interface HidCaps {
   usagePage: number;
   /** Bytes in a report from / to the device, with its number in front. */
   input: number;
   output: number;
+  /** What the device calls itself. */
+  name?: string;
 }
 
 interface Device {
@@ -62,6 +67,7 @@ export function windowsPadIo(): PadIo & { paths(): string[]; caps(path: string):
   const HidD_GetPreparsedData = hid.func('int __stdcall HidD_GetPreparsedData(intptr h, _Out_ intptr* data)');
   const HidD_FreePreparsedData = hid.func('int __stdcall HidD_FreePreparsedData(intptr data)');
   const HidP_GetCaps = hid.func('int32 __stdcall HidP_GetCaps(intptr data, _Out_ uint16* caps)');
+  const HidD_GetProductString = hid.func('int __stdcall HidD_GetProductString(intptr h, _Out_ uint16* text, uint32 size)');
   const ListSize = cfgmgr.func('uint32 __stdcall CM_Get_Device_Interface_List_SizeW(_Out_ uint32* size, uint8* guid, void* device, uint32 flags)');
   const List = cfgmgr.func('uint32 __stdcall CM_Get_Device_Interface_ListW(uint8* guid, void* device, _Out_ uint16* list, uint32 size, uint32 flags)');
 
@@ -129,7 +135,10 @@ export function windowsPadIo(): PadIo & { paths(): string[]; caps(path: string):
       const c = Buffer.alloc(64);
       const ok = HidP_GetCaps(data[0], c) === 0x00110000;
       HidD_FreePreparsedData(data[0]);
-      return ok ? { usagePage: c.readUInt16LE(2), input: c.readUInt16LE(4), output: c.readUInt16LE(6) } : null;
+      if (!ok) return null;
+      const text = Buffer.alloc(252);
+      const name = HidD_GetProductString(h, text, text.length) ? text.toString('utf16le').split('\0')[0] : undefined;
+      return { usagePage: c.readUInt16LE(2), input: c.readUInt16LE(4), output: c.readUInt16LE(6), name };
     } finally {
       CloseHandle(h);
     }
@@ -157,27 +166,29 @@ export function windowsPadIo(): PadIo & { paths(): string[]; caps(path: string):
         if (product === null) continue;
         const c = known.has(name) ? known.get(name)! : caps(name);
         now.set(name, c);
-        const pc = pcMode(product);
+        const pc = pcMode(product, c?.name);
         if (!pc || isButtonChannel(c)) out.push({ name, product, pcMode: pc });
       }
       known = now;
       return out;
     },
+    describe: () => [...known].map(([name, c]) => `${gamesirProduct(name)?.toString(16)}: ${c ? `${c.usagePage.toString(16)} ${c.input}/${c.output}` : '?'}`),
     open: (name) => {
       const GENERIC_READ_WRITE = 0xc0000000;
       const FILE_FLAG_OVERLAPPED = 0x40000000;
       const h = CreateFileW(name, GENERIC_READ_WRITE, 3, null, 3, FILE_FLAG_OVERLAPPED, 0);
       if (h === -1) throw failed('controller open', GetLastError());
       const c = known.get(name);
-      const size = c?.input || 64;
-      const outSize = c?.output || 64;
+      // 0: a channel that only goes the other way.
+      const size = c ? c.input : 64;
+      const outSize = c ? c.output : 64;
       devices.set(++lastId, {
         h,
         size,
         outSize,
-        readType: koffi.array('uint8', size * READ_REPORTS, 'Typed'),
-        writeType: koffi.array('uint8', outSize),
-        readBuf: koffi.alloc('uint8', size * READ_REPORTS),
+        readType: koffi.array('uint8', Math.max(1, size * READ_REPORTS), 'Typed'),
+        writeType: koffi.array('uint8', Math.max(1, outSize)),
+        readBuf: koffi.alloc('uint8', Math.max(1, size * READ_REPORTS)),
         readOv: overlapped(),
         reading: false,
         waiting: [],
@@ -186,7 +197,7 @@ export function windowsPadIo(): PadIo & { paths(): string[]; caps(path: string):
     },
     read: (id, buffer) => {
       const d = devices.get(id);
-      if (!d) return 0;
+      if (!d?.size) return 0;
       if (!d.waiting.length) {
         if (!d.reading) startRead(d);
         const got = result(d.h, d.readOv);
@@ -199,7 +210,7 @@ export function windowsPadIo(): PadIo & { paths(): string[]; caps(path: string):
     },
     write: (id, data, done) => {
       const d = devices.get(id);
-      if (!d) return done();
+      if (!d?.outSize) return done();
       const buf = koffi.alloc('uint8', d.outSize);
       const bytes = Buffer.alloc(d.outSize);
       data.copy(bytes);

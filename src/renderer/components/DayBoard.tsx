@@ -4,7 +4,7 @@ import { Crown, Dumbbell, Gamepad2, Trophy } from 'lucide-react';
 import { useStore } from '../store';
 import { LB_GAME_POINTS, LB_MVP_FROM, type LbDayRow, type LbMvp, type LbToday } from '../../shared/leaderboard';
 import { currentDate } from '../lib/journal';
-import { addDays, formatDate, todayISO } from '../lib/dates';
+import { formatDate, todayISO } from '../lib/dates';
 import { fmtMinutes, fmtNum, plural } from '../lib/format';
 import { PlayerCell, RankCell } from './LeaderboardCells';
 import { EmptyState } from './ui';
@@ -49,7 +49,13 @@ export function DayBoard({ turn, onOpen }: { turn: number; onOpen: (name: string
   );
 }
 
-const decidedAt = (date: string) => new Date(`${addDays(date, 1)}T12:00:00Z`).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+/** "Waiting for you, Sam and 2 others to end the day" */
+export function waitingText(waiting: NonNullable<LbMvp['waiting']>): string {
+  const names = waiting.map((w) => (w.me ? 'you' : w.name));
+  const rest = names.length > 4 ? names.splice(3).length : 0;
+  const all = rest ? [...names, plural(rest, 'other')] : names;
+  return all.length ? `Not final yet: waiting for ${all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0]} to end the day` : 'Not final yet';
+}
 
 export function DayView({ day, onOpen }: { day: LbToday; onOpen: (name: string) => void }) {
   const best = day.rows.find((r) => r.points > 0);
@@ -70,7 +76,7 @@ export function DayView({ day, onOpen }: { day: LbToday; onOpen: (name: string) 
           </div>
         )}
         {day.last ? (
-          <MvpCard kicker={`MVP of ${formatDate(day.last.date)}`} x={day.last} note={day.last.final ? undefined : `Decided at ${decidedAt(day.last.date)}`} />
+          <MvpCard kicker={`MVP of ${formatDate(day.last.date)}`} x={day.last} note={day.last.final ? undefined : waitingText(day.last.waiting ?? [])} />
         ) : (
           <div className="card mvp-card empty">
             <Crown size={30} />
@@ -108,7 +114,7 @@ export function DayView({ day, onOpen }: { day: LbToday; onOpen: (name: string) 
         </table>
       </div>
       <div className="muted small lb-note">
-        {`1 point for every minute of timed training, ${LB_GAME_POINTS} for every ranked game. Gold = the most of the day. The MVP is decided at ${decidedAt(day.date)} the day after, when the day is over for everyone.`}
+        {`1 point for every minute of timed training, ${LB_GAME_POINTS} for every ranked game. Gold = the most of the day. The MVP is decided once everyone has ended their day, or two days later if somebody forgets to.`}
         {day.total > 0 && ` You've been the MVP ${plural(day.total, 'time')}.`}
       </div>
     </>

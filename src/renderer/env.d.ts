@@ -1,7 +1,7 @@
 import type { LiveMatchResult, LiveStatus, LocalPlayer, MainSettings, RlSeasonInfo, StatsApiSetupResult, UpdateStatus } from '../shared/model';
 import type { LegacyLoaderSettings, MapJob, MapLoadSource, MapsState, PickerKey } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
-import type { PadAction, PadExtraInfo, PadStyle } from '../shared/pad';
+import type { PadAction, PadExtraInfo, PadStyle, XboxInfo } from '../shared/pad';
 import type { LbBoard, LbFound, LbPlayer, LbStatus, LbSummary, LbToday } from '../shared/leaderboard';
 import type { TimerAction, TimerCompletion, TimerStart, TimerState } from '../shared/timer';
 
@@ -67,6 +67,9 @@ declare global {
       /** Read the buttons the window can't see (or stop); what's held comes through onPadExtra. */
       padExtra(on: boolean): void;
       onPadExtra(cb: (info: PadExtraInfo) => void): () => void;
+      /** Windows: read Xbox-type controllers (or stop); what's held comes through onPadXbox. */
+      padXbox(on: boolean): void;
+      onPadXbox(cb: (info: XboxInfo) => void): () => void;
       awaySupported(): Promise<boolean>;
       fetchSeasons(): Promise<RlSeasonInfo[] | null>;
       /** The custom app icon as a data URL, or null for the built-in icon. */

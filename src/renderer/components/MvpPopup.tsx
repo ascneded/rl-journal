@@ -54,9 +54,11 @@ export function MvpPopup() {
   );
 }
 
-/** Asks at the start and every half hour whether you were the MVP of a day that's over; each day is announced once. */
+/** Asks at the start, soon after you end a day and every 10 minutes whether you were the MVP of a day that's over; each day is announced once. */
 export function MvpWatcher() {
   const joined = useStore((s) => s.leaderboard.state === 'joined');
+  // Ending the day reaches the leaderboard a little later (syncRuntime), and can be what decides it.
+  const sent = useStore((s) => s.leaderboard.lastSent);
   useEffect(() => {
     if (!joined) return;
     const look = async () => {
@@ -73,8 +75,8 @@ export function MvpWatcher() {
       useStore.setState({ mvpWin: { win: fresh[fresh.length - 1], total: d.total } });
     };
     void look();
-    const t = setInterval(() => void look(), 30 * 60_000);
+    const t = setInterval(() => void look(), 10 * 60_000);
     return () => clearInterval(t);
-  }, [joined]);
+  }, [joined, sent]);
   return null;
 }

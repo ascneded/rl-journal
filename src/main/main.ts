@@ -15,6 +15,7 @@ import { TimerService } from './timer';
 import { createForegroundReader, inGame, type Foreground, type ForegroundReader } from './gameFocus';
 import { AwayPauser, type Where } from '../shared/awayPause';
 import { PadExtraReader, systemPadIo } from './padExtra';
+import { windowsXInput, XboxReader } from './xinput';
 import { PAD_ACTIONS, type PadAction } from '../shared/pad';
 import { OverlayManager, rocketLeagueRunning } from './overlay';
 import { browserSignIn, Leaderboard, type LbFile } from './leaderboard';
@@ -232,6 +233,20 @@ function padExtraReader() {
     padExtra = io && new PadExtraReader((info) => send('pad:extra', info), log, io);
   }
   return padExtra;
+}
+
+// Windows: Xbox-type controllers, which the app window only gets while it's in front (see xinput.ts).
+let xbox: XboxReader | null | undefined;
+function xboxReader() {
+  if (xbox === undefined) {
+    xbox = null;
+    try {
+      if (process.platform === 'win32') xbox = new XboxReader((info) => send('pad:xbox', info), log, windowsXInput());
+    } catch (err) {
+      log('xbox controllers unavailable', String((err as Error)?.message ?? err));
+    }
+  }
+  return xbox;
 }
 
 // Pause while Rocket League isn't the window in front (setting timerPauseAway), checked twice a second while
@@ -900,6 +915,7 @@ function registerIpc() {
     if (PAD_ACTIONS.includes(action as PadAction)) padCommand(action as PadAction);
   });
   ipcMain.on('pad:extra', (_e, on: unknown) => (on === true ? padExtraReader()?.start() : padExtra?.stop()));
+  ipcMain.on('pad:xbox', (_e, on: unknown) => (on === true ? xboxReader()?.start() : xbox?.stop()));
   // A controller the app sees (once per controller and run), to tell from main.log what works.
   ipcMain.on('pad:seen', (_e, info: { style?: unknown; mapping?: unknown; name?: unknown }) =>
     log('controller seen', { style: String(info?.style ?? ''), mapping: String(info?.mapping ?? ''), name: String(info?.name ?? '').slice(0, 80) }),
@@ -995,6 +1011,7 @@ app.on('before-quit', (e) => {
   quitting = true;
   live.stop();
   padExtra?.stop();
+  xbox?.stop();
   timer.pauseForQuit();
   overlay.destroy();
   picker.destroy();

@@ -1,6 +1,6 @@
 // 1.43 (owner's wish): the shared leaderboard. Optional: nothing is sent until the player joins with Discord.
-// Only this summary leaves the PC: a name, the rank, and per day the timed training minutes, ranked games, wins
-// and losses. The online part is server/worker.ts, in the owner's Cloudflare account.
+// Only this summary leaves the PC: a name, the rank, the day you're on, and per day the timed training minutes, ranked
+// games, wins and losses. The online part is server/worker.ts, in the owner's Cloudflare account.
 
 /** The online part (server/, a Cloudflare Worker). Empty = the leaderboard doesn't show in the app at all. */
 export const LEADERBOARD = { url: 'https://rl-journal-leaderboard.skullend.workers.dev' };
@@ -47,6 +47,8 @@ export interface LbSummary {
   /** 1.44 (owner's wish): the name of the journal's Profile page, also your name on the leaderboard. */
   name?: string;
   profile?: LbProfile;
+  /** 1.52: the day you're on (the one before is ended). `ends`: when it ends by itself (missing: with End day). */
+  open?: { date: string; ends?: number };
 }
 
 /** Limits of a shared profile (the app's own pictures are 256 px JPEGs, well under this). */
@@ -93,7 +95,7 @@ export interface LbDayRow {
   mvps: number;
 }
 
-/** The MVP of a day. `final`: the day is over everywhere and the reward is given. */
+/** The MVP of a day. `final`: everyone has ended that day and the reward is given; until then `waiting` = who hasn't yet. */
 export interface LbMvp {
   date: string;
   name: string;
@@ -102,6 +104,7 @@ export interface LbMvp {
   games: number;
   points: number;
   final: boolean;
+  waiting?: { name: string; me: boolean }[];
 }
 
 export type LbMvpWin = Pick<LbMvp, 'date' | 'minutes' | 'games' | 'points'>;
@@ -158,6 +161,8 @@ export interface LbStatus {
 }
 
 export type LbBoard = { rows: LbRow[] } | { error: string };
+
+export const openKey = (o: LbSummary['open']) => (o ? `${o.date} ${o.ends ?? ''}` : '');
 
 /** How a day was last sent, to see whether it changed. */
 export const dayKey = (d: LbDay) => [d.minutes, d.games, d.wins, d.losses].join(',');

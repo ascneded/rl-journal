@@ -1,6 +1,8 @@
 // 1.43: what the leaderboard gets from the journal, and the order of the board.
-import type { AppData } from '../../shared/model';
+import type { AppData, Settings } from '../../shared/model';
 import { LB_ACTIVITIES, type LbDay, type LbMvpWin, type LbProfile, type LbRow, type LbSummary } from '../../shared/leaderboard';
+import { addDays } from './dates';
+import { dayEndMode, dayEndsAt } from './journal';
 import { trainingHours } from './profile';
 import { realId } from './friends';
 import { shownTitle, titleState } from './titles';
@@ -48,7 +50,16 @@ export function leaderboardSummary(data: AppData, today: string): LbSummary {
   }
   out.sort((a, b) => (a.date < b.date ? -1 : 1));
   const name = data.profile?.name?.trim();
-  return { level: rankNow(data, today).level, days: out, ...(name ? { name } : {}), profile: leaderboardProfile(data, today) };
+  return { level: rankNow(data, today).level, days: out, ...(name ? { name } : {}), profile: leaderboardProfile(data, today), open: openDay(data.settings, today) };
+}
+
+/** 1.52: the day you're on, for the MVP of the day: it's decided once everyone has ended theirs. */
+export function openDay(settings: Settings, date: string): NonNullable<LbSummary['open']> {
+  const mode = dayEndMode(settings);
+  if (mode === 'button') return { date };
+  // A day that was reopened after its time stays open until the next time days end.
+  const at = mode === 'time' ? dayEndsAt(settings.keptDay === date ? addDays(date, 1) : date, settings.dayEndTime!) : dayEndsAt(date, '00:00');
+  return { date, ends: at.getTime() };
 }
 
 /** 1.44: what others see on your profile. Sent only while you share it. */

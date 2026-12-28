@@ -36,6 +36,8 @@ CREATE INDEX IF NOT EXISTS accounts_player ON accounts (player_id);
 CREATE TABLE IF NOT EXISTS tags (player_id TEXT PRIMARY KEY, tag TEXT NOT NULL UNIQUE);
 -- 1.50: the MVP of each day, decided once when the day is over everywhere (so a day changed later takes nothing away).
 CREATE TABLE IF NOT EXISTS mvps (date TEXT PRIMARY KEY, player_id TEXT NOT NULL, minutes INTEGER NOT NULL, games INTEGER NOT NULL) WITHOUT ROWID;
+-- 1.52: the day each player is on and, when it ends by itself, at what moment. The MVP is decided once everyone has ended the day.
+CREATE TABLE IF NOT EXISTS open_days (player_id TEXT PRIMARY KEY, date TEXT NOT NULL, ends INTEGER) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS mvps_player ON mvps (player_id);
 CREATE INDEX IF NOT EXISTS days_date ON days (date);
 -- 1.50: All time counts from season 25 (LB_FROM in src/shared/leaderboard.ts), also for players who don't send anything new.

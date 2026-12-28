@@ -28,7 +28,9 @@ describe('finding it', () => {
     expect(isButtonChannel({ usagePage: 0xfff0, input: 64, output: 64 })).toBe(true);
     expect(isButtonChannel({ usagePage: 1, input: 64, output: 64 })).toBe(false);
     expect(isButtonChannel({ usagePage: 0xfff0, input: 37, output: 37 })).toBe(false);
-    expect(isButtonChannel({ usagePage: 0xfff0, input: 64, output: 0 })).toBe(false);
+    // Windows can split what it sends and what it's sent into two devices.
+    expect(isButtonChannel({ usagePage: 0xfff0, input: 64, output: 0 })).toBe(true);
+    expect(isButtonChannel({ usagePage: 0xfff0, input: 0, output: 64 })).toBe(true);
     expect(isButtonChannel(null)).toBe(false);
   });
 });

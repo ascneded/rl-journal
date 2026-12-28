@@ -5812,3 +5812,18 @@ button.place-chip:hover {
 .link-btn:hover {
   text-decoration: underline;
 }
+
+/* 1.52: you and a friend, on their profile */
+.fs-duel { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; color: var(--blue); }
+.fs-duel-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 180px; color: var(--text); }
+.fs-last { display: inline-flex; gap: 4px; }
+.fs-last i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; font-size: 11px; font-style: normal; font-weight: 700; }
+.fs-last .win { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good-text); }
+.fs-last .loss { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad-text); }
+.fs-accounts { margin-top: 14px; }
+.fs-open { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.fs-open .chev { transition: transform 0.15s ease; }
+.fs-open .chev.open { transform: rotate(180deg); }
+.fs-mine td { border-top: 0; padding-top: 2px; font-size: 13px; }
+.fs-mine td:first-child { padding-left: 28px; }
+.fs-facts { display: grid; gap: 6px; margin: 14px 0 0; list-style-position: inside; }
