@@ -12,7 +12,15 @@ interface CurrentMatch {
   overtime: boolean;
   winnerTeamNum?: number;
   emitted: boolean;
-  isReplay: boolean;
+  /** A saved replay was opened (ReplayCreated). */
+  savedReplay: boolean;
+  /** The first the app saw was a replay: a saved one, or the goal replay of a match it joined late (see `live`). */
+  replayFirst: boolean;
+  /** The clock ran down outside of replays: a match is being played, also when its kickoff was missed (1.55). */
+  live: boolean;
+  liveClockMax?: number;
+  /** When the last event of this match came. */
+  lastAt?: number;
   /** How often each player was the camera target during live play (= the player on this PC). */
   targetVotes: Map<string, { name: string; teamNum: number; votes: number }>;
   /** Goals per team from GoalScored events: live ones only, at most one per kickoff. */
@@ -110,7 +118,15 @@ export class MatchTracker {
 
   constructor(private events: TrackerEvents = {}) {}
 
+  /** Connected to the game again (it reports "not in a match" until told otherwise): say again what's being played. */
+  reconnected() {
+    this.announcedGame = '';
+  }
+
   private newMatch(guid?: string): CurrentMatch {
+    // The end of the match before was never seen (the connection was gone when it ended): it still counts as a game.
+    const before = this.current;
+    if (before && before.guid && before.guid !== guid && before.live && !before.emitted) this.finish(before, false, before.winnerTeamNum === undefined);
     this.announcedPlayers = false;
     this.announcedGame = '';
     this.current = {
@@ -120,7 +136,9 @@ export class MatchTracker {
       started: false,
       overtime: false,
       emitted: false,
-      isReplay: false,
+      savedReplay: false,
+      replayFirst: false,
+      live: false,
       targetVotes: new Map(),
       fallbackGoals: {},
       goalSinceKickoff: false,
@@ -144,6 +162,7 @@ export class MatchTracker {
 
   handle(event: string, data: any): LiveMatchResult | null {
     const guid: string | undefined = data?.MatchGuid || undefined;
+    if (this.current && guid && guid === this.current.guid) this.current.lastAt = Date.now();
     switch (event) {
       case 'MatchCreated':
       case 'MatchInitialized': {
@@ -151,7 +170,7 @@ export class MatchTracker {
         return null;
       }
       case 'ReplayCreated': {
-        this.ensure(guid).isReplay = true;
+        this.ensure(guid).savedReplay = true;
         return null;
       }
       case 'GoalReplayStart':
@@ -214,7 +233,12 @@ export class MatchTracker {
         if (game.Arena) m.arena = String(game.Arena);
         m.stateReplay = !!game.bReplay;
         if (!game.bReplay) this.clock(m, game.TimeSeconds);
-        if (game.bReplay && !m.started) m.isReplay = true;
+        if (!game.bReplay && typeof game.TimeSeconds === 'number') {
+          m.liveClockMax = Math.max(m.liveClockMax ?? game.TimeSeconds, game.TimeSeconds);
+          if (m.liveClockMax - game.TimeSeconds >= 2) m.live = true;
+        }
+        // Before 1.55 this alone made it a saved replay, and a match the app joined after its first kickoff was lost.
+        if (game.bReplay && !m.started) m.replayFirst = true;
         m.overtime = m.overtime || !!game.bOvertime;
         for (const t of game.Teams ?? []) {
           m.teams.set(n(t.TeamNum), { teamNum: n(t.TeamNum), score: n(t.Score), name: t.Name });
@@ -240,7 +264,7 @@ export class MatchTracker {
           });
         }
         const target = game.bHasTarget ? game.Target : undefined;
-        if (target && typeof target.Name === 'string' && target.Name && !game.bReplay && !m.isReplay) {
+        if (target && typeof target.Name === 'string' && target.Name && !game.bReplay && !this.isReplay(m)) {
           const key = `${target.Name}|${n(target.TeamNum, -1)}`;
           const v = m.targetVotes.get(key) ?? { name: target.Name, teamNum: n(target.TeamNum, -1), votes: 0 };
           v.votes++;
@@ -286,7 +310,7 @@ export class MatchTracker {
         const m = this.current;
         let result: LiveMatchResult | null = null;
         // Leaving a started online match before it ended counts as a loss.
-        if (m && !m.emitted && m.started) result = this.finish(m, true);
+        if (m && !m.emitted && (m.started || m.live)) result = this.finish(m, true);
         this.current = null;
         this.events.onMatchState?.(false);
         return result;
@@ -294,6 +318,11 @@ export class MatchTracker {
       default:
         return null;
     }
+  }
+
+  /** Is this a saved replay the player is watching, not a match? */
+  private isReplay(m: CurrentMatch): boolean {
+    return m.savedReplay || (m.replayFirst && !m.live);
   }
 
   /** Is a replay playing right now (events during replays repeat what already happened)? */
@@ -346,15 +375,17 @@ export class MatchTracker {
     return { name: b.name, primaryId: p?.primaryId, teamNum: p && p.teamNum >= 0 ? p.teamNum : b.teamNum };
   }
 
-  private finish(m: CurrentMatch, leftEarly: boolean): LiveMatchResult | null {
-    if (m.emitted || m.isReplay) return null;
+  /** `cut`: the app didn't see the match end, so nobody knows here who won. */
+  private finish(m: CurrentMatch, leftEarly: boolean, cut = false): LiveMatchResult | null {
+    if (m.emitted || this.isReplay(m)) return null;
     m.emitted = true;
     // Only online / LAN matches carry a match id: freeplay, training and offline games never count.
     if (!m.guid) return null;
     // An Honor Duel can follow a match in the same lobby, so the playlist is part of the key.
     const key = `${m.guid}|${m.playlistId ?? ''}`;
     if (this.emittedKeys.includes(key)) return null;
-    this.emittedKeys.push(key);
+    // (If the match turns out to go on after all, its real end replaces this.)
+    if (!cut) this.emittedKeys.push(key);
     if (this.emittedKeys.length > 100) this.emittedKeys.shift();
     let teams = [...m.teams.values()].map((t) => ({ ...t }));
     if (!teams.length && Object.keys(m.fallbackGoals).length) {
@@ -377,7 +408,7 @@ export class MatchTracker {
     if (localPlayer && !notStarted) this.lobby = { guid: m.guid, player: { name: localPlayer.name, primaryId: localPlayer.primaryId } };
     const result: LiveMatchResult = {
       guid: m.guid,
-      endedAt: new Date().toISOString(),
+      endedAt: new Date((cut && m.lastAt) || Date.now()).toISOString(),
       playlistId: m.playlistId,
       arena: m.arena,
       winnerTeamNum: leftEarly ? undefined : m.winnerTeamNum,
@@ -388,6 +419,7 @@ export class MatchTracker {
       localPlayer,
       ...(spectated ? { spectated: true } : {}),
       ...(notStarted ? { notStarted: true } : {}),
+      ...(cut ? { cut: true } : {}),
     };
     this.events.onMatchFinished?.(result);
     return result;

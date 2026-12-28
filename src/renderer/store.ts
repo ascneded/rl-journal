@@ -6,6 +6,7 @@ import type { LbMvpWin, LbStatus } from '../shared/leaderboard';
 import type { TimerState } from '../shared/timer';
 import { createDefaultData, normalizeData } from './lib/journal';
 import { setTimeFormat, uid } from './lib/format';
+import { keepRemovedGames, type MissingGame } from './lib/missing';
 import { setRankStyle, wantedRankStyle } from './lib/rankStyle';
 import type { PlayerTitle } from './lib/titles';
 
@@ -25,6 +26,7 @@ export type View =
   | { name: 'leaderboard' }
   | { name: 'player'; player: string }
   | { name: 'accounts' }
+  | { name: 'games' }
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'updates' }
   | { name: 'about' };
@@ -35,6 +37,16 @@ export interface Toast {
   body?: string;
   kind: 'success' | 'info' | 'error';
   view?: View;
+}
+
+export interface GamesReport {
+  /** Rocket League's log folder was found. */
+  found: boolean;
+  from?: string;
+  total: number;
+  logged: number;
+  missing: MissingGame[];
+  checkedAt: string;
 }
 
 interface State {
@@ -54,6 +66,8 @@ interface State {
   prompt: OverlayPrompt | null;
   /** 1.43: the shared leaderboard's sign-in and sending. */
   leaderboard: LbStatus;
+  /** 1.55: how the journal compares with Rocket League's own log (null: not checked yet). */
+  games: GamesReport | null;
   toasts: Toast[];
   /** 1.19: the rank the "Congratulations!" screen shows, or null when it's closed. */
   rankUp: number | null;
@@ -80,12 +94,20 @@ interface State {
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
-function scheduleSave(data: AppData) {
+function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer);
+  // What's saved is the journal at that moment (a change can lead to another one before it's saved).
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    window.rlj?.saveData(data);
+    window.rlj?.saveData(useStore.getState().data);
   }, 250);
+}
+
+/** Saves now; true once it's on disk. */
+export async function saveNow(): Promise<boolean> {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  return (await window.rlj.saveData(useStore.getState().data)) !== false;
 }
 
 export function flushSave() {
@@ -109,6 +131,7 @@ export const useStore = create<State>((set, get) => ({
   maps: EMPTY_MAPS,
   prompt: null,
   leaderboard: { state: 'out' },
+  games: null,
   toasts: [],
   rankUp: null,
   rankUpBigDay: false,
@@ -128,12 +151,18 @@ export const useStore = create<State>((set, get) => ({
   mutate: (fn) => {
     const draft = structuredClone(get().data);
     fn(draft);
+    const removed = keepRemovedGames(get().data, draft);
     set({ data: draft });
-    scheduleSave(draft);
+    scheduleSave();
+    // Only how many, to see later when games went away.
+    if (removed) window.rlj?.gamesLog?.('games deleted', { games: removed, left: draft.matches.length, page: get().view.name });
   },
   replaceData: (data) => {
+    // A backup can be older than the last games: whether they're wanted is asked, not decided.
+    data.settings.gamesSince = new Date().toISOString();
+    delete data.settings.gamesTold;
     set({ data, view: { name: 'home' }, history: [] });
-    scheduleSave(data);
+    scheduleSave();
   },
   toast: (t) => {
     const id = uid();

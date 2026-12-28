@@ -1,9 +1,10 @@
 // Finds Rocket League on Linux, where it runs through Proton (Steam) or Wine (Heroic / Lutris / Bottles).
-import { promises as fs, existsSync } from 'node:fs';
+import { promises as fs, existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-async function steamInstalls(home: string): Promise<string[]> {
+/** Steam's own folders and the library folders on other drives. */
+export function steamLibraries(home: string): string[] {
   const roots = [
     path.join(home, '.local/share/Steam'),
     path.join(home, '.steam/steam'),
@@ -14,14 +15,16 @@ async function steamInstalls(home: string): Promise<string[]> {
   const libs = new Set<string>(roots);
   for (const root of roots) {
     try {
-      const vdf = await fs.readFile(path.join(root, 'steamapps', 'libraryfolders.vdf'), 'utf8');
+      const vdf = readFileSync(path.join(root, 'steamapps', 'libraryfolders.vdf'), 'utf8');
       for (const m of vdf.matchAll(/"path"\s+"([^"]+)"/g)) libs.add(m[1]);
     } catch {
       /* no Steam here */
     }
   }
-  return [...libs].map((l) => path.join(l, 'steamapps', 'common', 'rocketleague'));
+  return [...libs];
 }
+
+const steamInstalls = (home: string) => steamLibraries(home).map((l) => path.join(l, 'steamapps', 'common', 'rocketleague'));
 
 /** Heroic and legendary keep Epic installs in installed.json: { appName: { title, install_path } }. */
 async function legendaryInstalls(home: string): Promise<string[]> {
@@ -87,7 +90,7 @@ async function winePrefixInstalls(home: string): Promise<string[]> {
 export async function linuxRocketLeagueCandidates(home = os.homedir()): Promise<string[]> {
   return [
     ...(await legendaryInstalls(home)),
-    ...(await steamInstalls(home)),
+    ...steamInstalls(home),
     ...(await winePrefixInstalls(home)),
     path.join(home, 'Games/Heroic/rocketleague'),
     path.join(home, 'Games/rocketleague'),

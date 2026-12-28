@@ -2,6 +2,7 @@ import { app } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { DATA_VERSION } from '../shared/model';
+import { log } from './log';
 
 const dataDir = () => app.getPath('userData');
 const dataFile = () => path.join(dataDir(), 'journal.json');
@@ -9,7 +10,7 @@ const backupDir = () => path.join(dataDir(), 'backups');
 
 export async function loadData(): Promise<unknown | null> {
   try {
-    const raw = await fs.readFile(dataFile(), 'utf8');
+    const raw = await readPatiently(dataFile());
     const parsed = JSON.parse(raw);
     await keepPreUpgradeCopy(raw, parsed);
     return parsed;
@@ -21,7 +22,21 @@ export async function loadData(): Promise<unknown | null> {
     } catch {
       /* ignore */
     }
+    // (Games since that backup come back by themselves: see gameRecords.ts.)
+    log('journal unreadable, using the newest backup', String(err?.message ?? err));
     return loadNewestBackup();
+  }
+}
+
+/** A file another program holds for a moment isn't a broken one: try again before giving up on it. */
+async function readPatiently(file: string) {
+  for (let tries = 10; ; tries--) {
+    try {
+      return await fs.readFile(file, 'utf8');
+    } catch (err: any) {
+      if (err?.code === 'ENOENT' || tries <= 0) throw err;
+      await new Promise((r) => setTimeout(r, 300));
+    }
   }
 }
 
@@ -59,19 +74,43 @@ async function loadNewestBackup(): Promise<unknown | null> {
 
 let writing: Promise<void> = Promise.resolve();
 
-/** Atomic save (write temp + rename), serialized so writes never interleave. */
-export function saveData(data: unknown): Promise<void> {
+/** Writes a file so that after a crash or a power cut it's either the old one or the new one, never half of it. */
+export async function writeSafely(file: string, text: string) {
+  const tmp = file + '.tmp';
+  const f = await fs.open(tmp, 'w');
+  try {
+    await f.writeFile(text, 'utf8');
+    await f.sync();
+  } finally {
+    await f.close();
+  }
+  // A virus scanner or a sync tool can hold the file for a moment.
+  for (let tries = 5; ; tries--) {
+    try {
+      return await fs.rename(tmp, file);
+    } catch (err) {
+      if (tries <= 0) throw err;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+}
+
+/** Atomic save, serialized so writes never interleave. False when it failed (it's in main.log). */
+export function saveData(data: unknown): Promise<boolean> {
   const json = JSON.stringify(data);
-  writing = writing.then(async () => {
-    await fs.mkdir(dataDir(), { recursive: true });
-    const tmp = dataFile() + '.tmp';
-    await fs.writeFile(tmp, json, 'utf8');
-    await fs.rename(tmp, dataFile());
-    await dailyBackup(json);
-  }).catch((err) => {
-    console.error('Failed to save data', err);
+  const saved = writing.then(async () => {
+    try {
+      await fs.mkdir(dataDir(), { recursive: true });
+      await writeSafely(dataFile(), json);
+    } catch (err) {
+      log('journal not saved', String((err as Error)?.message ?? err));
+      return false;
+    }
+    await dailyBackup(json).catch((err) => log('backup failed', String(err?.message ?? err)));
+    return true;
   });
-  return writing;
+  writing = saved.then(() => undefined);
+  return saved;
 }
 
 let lastBackupDay = '';

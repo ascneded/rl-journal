@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { confirmDialog, EmptyState, Field, Modal, NumberInput, Toggle } from '../components/ui';
 import { formatDate } from '../lib/dates';
 import { accountForPlayer } from '../lib/sync';
+import { checkGames } from '../gamesRuntime';
 import { uid } from '../lib/format';
 import { matchInRecord, SECTION_COLORS, seasonLabel } from '../lib/journal';
 import { playlistInfo } from '../../shared/playlists';
@@ -11,6 +12,39 @@ import type { Account } from '../../shared/model';
 import type { StatsApiStatus } from '../env';
 
 
+
+/** 1.55: whether every game Rocket League played is in the journal. */
+function GamesCheckCard() {
+  const report = useStore((s) => s.games);
+  const on = useStore((s) => s.data.settings.liveGameEnabled);
+  const deleted = useStore((s) => s.data.removedGames?.length ?? 0);
+  const navigate = useStore((s) => s.navigate);
+  useEffect(() => void checkGames(), []);
+  if (!on && !deleted) return null;
+  const n = report?.missing.length ?? 0;
+  return (
+    <div className="card row between games-check">
+      <div>
+        <div style={{ fontWeight: 600 }}>Missing games</div>
+        <div className="muted small">
+          {!on
+            ? 'Auto-logging is off, so games aren’t compared.'
+            : !report
+              ? 'Comparing your journal with Rocket League’s own log…'
+              : n
+                ? `${n} game${n === 1 ? '' : 's'} you played ${n === 1 ? 'isn’t' : 'aren’t'} in your journal.`
+                : report.found
+                  ? `All ${report.total} games in Rocket League’s own log are in your journal.`
+                  : 'Rocket League’s own log wasn’t found on this PC.'}
+          {deleted > 0 && ` ${deleted} deleted game${deleted === 1 ? '' : 's'} can be brought back.`}
+        </div>
+      </div>
+      <button className={`btn ${n ? 'primary' : ''}`} onClick={() => navigate({ name: 'games' })}>
+        {n ? `See ${n === 1 ? 'it' : 'them'}` : 'Open'}
+      </button>
+    </div>
+  );
+}
 
 function LiveGameSection() {
   const status = useStore((s) => s.liveStatus);
@@ -471,6 +505,7 @@ export function AccountsPage() {
 
       <div className="stack" style={{ gap: 14 }}>
         <LiveGameSection />
+        <GamesCheckCard />
         <LastMatchPlayers />
       </div>
 

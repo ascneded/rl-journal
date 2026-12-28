@@ -2,11 +2,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRightLeft, Check, Hand, ListChecks, NotebookPen, Pencil, Timer, TimerReset, Trash2, Trophy, X } from 'lucide-react';
 import { useStore } from '../store';
-import { activityById, deleteSession, entryAccountParts, entrySessions, inRecord, matchInRecord, setMatchNote, updateSession } from '../lib/journal';
+import { activityById, deleteSession, entryAccountParts, entrySessions, inRecord, matchInRecord, setMatchNote, setMatchResult, updateSession } from '../lib/journal';
 import { fmtMinutes, fmtNum } from '../lib/format';
 import { PlayedWith } from './AddPlayer';
 import { FriendButton } from './FriendPicker';
 import { confirmDialog, NumberInput } from './ui';
+import { WhoWon } from './WhoWon';
+import { askWhoWon } from '../lib/missing';
 import type { Account, Day, Entry, EntrySession, MatchRecord, Season, SessionSource } from '../../shared/model';
 
 /** A logged game with no sign of play: most likely a match that was cancelled before kickoff. */
@@ -117,12 +119,13 @@ function GameRow(props: {
         ) : (
           <span className="ed-result muted">{activityById(data, m.activityId)?.name ?? m.mode}</span>
         )}
+        {props.showRecord && askWhoWon(data, m) && <WhoWon onPick={(r) => mutate((d) => void setMatchResult(d, m.id, r))} />}
         {m.me ? (
           <span className="ed-stats" title="Your points, then goals / assists / saves / shots">
             <b>{fmtNum(m.me.score)}</b> pts <span className="muted">·</span> {m.me.goals}/{m.me.assists}/{m.me.saves}/{m.me.shots}
           </span>
         ) : (
-          <span className="ed-stats muted">No stats</span>
+          <span className="ed-stats muted" title={m.fromLog ? 'The app missed this game and found it in Rocket League’s own log, which has no stats' : undefined}>No stats</span>
         )}
         <PlayedWith match={m} />
         <FriendButton match={m} />

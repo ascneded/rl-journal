@@ -551,7 +551,7 @@ function UpdatesCard({ version }: { version: string }) {
           {checks && (
             <Toggle
               title="Install updates automatically"
-              desc="Downloads new versions by itself and installs them when you aren't in a match or using the app, then tells you. Off: you get a notification and install with one click."
+              desc="Downloads new versions by itself and installs them when Rocket League is closed and you aren't using the app, then tells you. Off: you get a notification and install with one click."
               on={auto}
               onChange={(v) =>
                 mutate((d) => {

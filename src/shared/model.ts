@@ -241,7 +241,29 @@ export interface MatchRecord {
   others?: OtherPlayer[];
   /** 1.53: friends who have this game in their own journal, for games that don't tell by themselves that they were in it. */
   met?: MetFriend[];
+  /** 1.55: the app missed how it ended; the user can still say who won. */
+  cut?: boolean;
+  /** 1.55: the app missed it and found it in Rocket League's own log (no stats). */
+  fromLog?: boolean;
   source: 'game';
+}
+
+/** 1.55: a game that was deleted, kept a while so it can be brought back (and isn't added again by itself). */
+export interface RemovedGame {
+  match: MatchRecord;
+  at: string;
+}
+
+/** Deleted games kept, and for how long. */
+export const REMOVED_GAMES_MAX = 300;
+export const REMOVED_GAMES_DAYS = 90;
+
+export function cleanRemovedGames(raw: unknown, now = Date.now()): RemovedGame[] {
+  if (!Array.isArray(raw)) return [];
+  const since = now - REMOVED_GAMES_DAYS * 86_400_000;
+  return raw
+    .filter((r) => r && typeof r === 'object' && typeof r.at === 'string' && Date.parse(r.at) > since && r.match && typeof r.match === 'object' && typeof r.match.id === 'string' && typeof r.match.at === 'string')
+    .slice(0, REMOVED_GAMES_MAX);
 }
 
 /** 1.53: a friend in one of your games, known because both journals have it. */
@@ -267,7 +289,7 @@ export interface AppNotification {
   /** Optional navigation target. */
   target?: { seasonId: string; dayId?: string };
   /** 1.21: a page to open instead (1.27: or the Profile, for a new title). */
-  page?: 'ranks' | 'profile' | 'friends' | 'leaderboard';
+  page?: 'ranks' | 'profile' | 'friends' | 'leaderboard' | 'games';
 }
 
 /**
@@ -411,6 +433,13 @@ export interface Settings {
   lastMatchPlayers?: LocalPlayer[];
   /** The player last seen controlling the game on this PC. */
   lastLocalPlayer?: LocalPlayer;
+  /**
+   * 1.55: since when the journal is checked against Rocket League's own log. Games missing from after this are added by
+   * themselves; for older ones the user is asked (they may have been deleted on purpose).
+   */
+  gamesSince?: string;
+  /** 1.55: the newest missing game the user was told about. */
+  gamesTold?: string;
   /** App version that last opened this file (used for the "updated" message). */
   lastRunVersion?: string;
   /**
@@ -506,6 +535,10 @@ export interface AppData {
   friends?: Friend[];
   /** 1.44: RL Journal players recognized in your games. */
   rljPlayers?: RljPlayer[];
+  /** 1.55: games deleted lately (newest first). */
+  removedGames?: RemovedGame[];
+  /** 1.55: match ids of games found in Rocket League's log that the user doesn't want in the journal. */
+  gamesLeftOut?: string[];
 }
 
 /** 1.32: a friend you keep score against in private matches. */
@@ -594,6 +627,8 @@ export interface LiveMatchResult {
    * match in the same lobby). Never logged.
    */
   spectated?: boolean;
+  /** 1.55: the app didn't see how it ended (the connection was gone): logged without a result. */
+  cut?: boolean;
 }
 
 export type LiveStatus =

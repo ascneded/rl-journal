@@ -5,10 +5,12 @@ import { playlistInfo } from '../../shared/playlists';
 import { isoFromTimestamp } from './dates';
 import { uid } from './format';
 import { friendById, friendRecord, newMatchFriends, playedText, realId, versusText } from './friends';
-import { addToDay, autoEndDay, currentDate, dayNumber, ensureSyncDay, findOrCreateActivity, gamesSection, SECTION_COLORS, seasonLabel } from './journal';
+import { addToDay, autoEndDay, currentDate, dayNumber, dayOfGame, deleteMatch, ensureSyncDay, findOrCreateActivity, gamesSection, SECTION_COLORS, seasonLabel } from './journal';
 
 export interface SyncOutcome {
   logged: boolean;
+  /** There is no season for the day it was played on. */
+  noDay?: boolean;
   notification?: AppNotification;
 }
 
@@ -98,7 +100,14 @@ function resolveMe(
   return me ? { account: me.account, player: me.player } : {};
 }
 
-export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutcome {
+export interface ApplyOptions {
+  /** Not a game that just ended: it goes to the day it was played on, without a notice of its own. */
+  late?: boolean;
+  /** Only known from Rocket League's log: there are no stats. */
+  fromLog?: boolean;
+}
+
+export function applyLiveMatch(data: AppData, result: LiveMatchResult, opts: ApplyOptions = {}): SyncOutcome {
   const settings = data.settings;
   const info = playlistInfo(result.playlistId);
   // Only online / LAN matches have a match id. Freeplay, training and offline games never count.
@@ -106,10 +115,13 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
   // Watching someone else's game (e.g. an Honor Duel between two others in the lobby) never counts.
   if (result.spectated) return { logged: false };
   if (info.kind === 'private' && settings.ignorePrivateMatches) return { logged: false };
-  if (data.matches.some((m) => m.guid === result.guid && m.playlistId === result.playlistId)) return { logged: false };
+  const before = data.matches.find((m) => m.guid?.toUpperCase() === result.guid!.toUpperCase() && m.playlistId === result.playlistId);
+  // Logged without its end or its stats, and here's all of it: this one replaces it.
+  const better = !!before && (!!before.cut || !!before.fromLog) && !result.cut && !opts.fromLog && !result.notStarted;
+  if (before && !better) return { logged: false };
   // Cancelled before kickoff (e.g. a player didn't join): nobody played, so it isn't a game.
   if (result.notStarted) {
-    notify(data, {
+    if (!opts.late) notify(data, {
       kind: 'info',
       title: `${info.mode} game not logged`,
       body: "The match ended before it got going (no touches, goals or clock time), like a match that's cancelled because a player didn't join.",
@@ -117,13 +129,13 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
     return { logged: false };
   }
 
-  if (result.players.length) {
+  if (result.players.length && !opts.late) {
     settings.lastMatchPlayers = result.players.map((p) => ({ name: p.name, primaryId: p.primaryId }));
   }
   const { account, player, created, watched } = resolveMe(data, result, !!info.honorDuel);
   if (watched) {
     // Only in the bell, no pop-up: most likely the user was watching a friend's duel.
-    notify(data, {
+    if (!opts.late) notify(data, {
       kind: 'info',
       title: 'Honor Duel not logged',
       body: `${watched} played it, and that's not one of your accounts, so you were probably watching. If it was you, add that name to your account in Accounts.`,
@@ -131,7 +143,8 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
     return { logged: false };
   }
   if (account && !account.liveGame) return { logged: false };
-  if (account && player) {
+  if (before) deleteMatch(data, before.id);
+  if (account && player && !opts.late) {
     const local = result.localPlayer;
     settings.lastLocalPlayer = local ? { name: local.name, primaryId: local.primaryId ?? player.primaryId } : { name: player.name, primaryId: player.primaryId };
   }
@@ -144,6 +157,8 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
     const theirs = result.teams.find((t) => t.teamNum !== player.teamNum);
     teamScore = mine?.score;
     opponentScore = theirs?.score;
+    // The end wasn't seen: the last score the app saw isn't the final one.
+    if (result.cut) teamScore = opponentScore = undefined;
     if (result.leftEarly) outcome = 'loss';
     else if (result.winnerTeamNum !== undefined && result.winnerTeamNum >= 0) outcome = result.winnerTeamNum === player.teamNum ? 'win' : 'loss';
     else if (teamScore !== undefined && opponentScore !== undefined && teamScore !== opponentScore) outcome = teamScore > opponentScore ? 'win' : 'loss';
@@ -153,18 +168,19 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
 
   // The current day: a game after midnight still goes to the day that's open (unless days end at midnight).
   // (Days that end at a set time: this game may be the first one after it.)
-  autoEndDay(data, new Date(result.endedAt));
+  if (!opts.late) autoEndDay(data, new Date(result.endedAt));
   const played = isoFromTimestamp(result.endedAt);
-  const date = currentDate(settings, played);
-  if (settings.endDayManually) settings.openDay = date;
+  const date = opts.late ? dayOfGame(data, result.endedAt) : currentDate(settings, played);
+  if (settings.endDayManually && !opts.late) settings.openDay = date;
   const target = ensureSyncDay(data, date);
+  if (!target && opts.late) return { logged: false, noDay: true };
   if (!target) {
     const n = notify(data, {
       kind: 'error',
       title: 'Game not logged',
       body: `A ${info.mode} game finished, but there is no active season for ${date}. Create or reopen a season.`,
     });
-    return { logged: false, notification: n };
+    return { logged: false, noDay: true, notification: n };
   }
   const activity = findOrCreateActivity(data, gamesSection(data).id, info.mode, 'amount', info.key);
   const { entry } = addToDay(target.day, {
@@ -180,7 +196,7 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
     info.kind === 'private' && player
       ? result.players.filter((p) => p.teamNum !== player.teamNum && (p.teamNum === 0 || p.teamNum === 1)).map((p) => ({ name: p.name, primaryId: p.primaryId }))
       : [];
-  const friendIds = info.kind === 'private' ? newMatchFriends(data, opponents, date) : undefined;
+  const friendIds = info.kind === 'private' && !opts.fromLog ? newMatchFriends(data, opponents, date) : undefined;
   // 1.44: everyone else in the game, to know which games were played with friends and RL Journal players.
   const others = player
     ? result.players
@@ -202,20 +218,29 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
     arena: result.arena,
     result: outcome,
     leftEarly: result.leftEarly || undefined,
-    me: player,
+    me: opts.fromLog ? undefined : player,
     teamScore,
     opponentScore,
     overtime: result.overtime || undefined,
     ...(opponents.length ? { opponents } : {}),
     ...(friendIds ? { friendIds } : {}),
     ...(others.length ? { others } : {}),
+    ...(result.cut ? { cut: true } : {}),
+    ...(opts.fromLog ? { fromLog: true } : {}),
     source: 'game',
   };
+  if (opts.late) {
+    // Tracked games are kept in the order they were played.
+    let i = data.matches.length;
+    while (i > 0 && data.matches[i - 1].at > match.at) i--;
+    data.matches.splice(i, 0, match);
+    return { logged: true };
+  }
   data.matches.push(match);
 
   const score = teamScore !== undefined && opponentScore !== undefined ? ` ${teamScore}–${opponentScore}` : '';
   const res =
-    outcome === 'win' ? `Win${score}` : outcome === 'loss' ? (result.leftEarly ? 'Forfeit (loss)' : `Loss${score}`) : score ? `Score${score}` : 'Game';
+    result.cut ? 'The app missed the end. Click to say who won' : outcome === 'win' ? `Win${score}` : outcome === 'loss' ? (result.leftEarly ? 'Forfeit (loss)' : `Loss${score}`) : score ? `Score${score}` : 'Game';
   const who = account ? ` · ${account.label}` : '';
   // Private match: the score with that friend, or a reminder to choose who it was.
   const friend = friendIds?.length === 1 ? friendById(data, friendIds[0]) : undefined;
@@ -229,7 +254,7 @@ export function applyLiveMatch(data: AppData, result: LiveMatchResult): SyncOutc
     title: `${activity.name} game logged`,
     body: `${res}${vs}${known ? ` · ${known}` : ''}${who} → ${seasonLabel(target.season)}, Day ${dayNumber(target.season, target.day)}${target.created ? ' (day added)' : ''}${open}${choose ? '. Click to choose who you played against.' : ''}`,
     target: { seasonId: target.season.id, dayId: target.day.id },
-    ...(choose ? { page: 'friends' as const } : {}),
+    ...(choose ? { page: 'friends' as const } : result.cut ? { page: 'games' as const } : {}),
   });
   if (created && account) {
     notify(data, {

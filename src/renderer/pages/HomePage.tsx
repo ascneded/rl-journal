@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { BarChart3, CalendarDays, CheckCircle2, ChevronDown, ChevronUp, Dumbbell, Gamepad2, Plus, Star } from 'lucide-react';
+import { MissingBanner } from '../components/MissingBanner';
 import { useStore } from '../store';
 import { daySummary, buildContext, statById, type Scope } from '../lib/stats';
 import { currentDate, dayNumber, seasonEndDate } from '../lib/journal';
@@ -187,6 +188,7 @@ export function HomePage() {
 
   return (
     <div className="page">
+      <MissingBanner />
       <div className="page-header">
         <div>
           <h1>Your seasons</h1>

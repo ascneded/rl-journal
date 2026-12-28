@@ -70,7 +70,7 @@ export class LiveGameClient {
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
       this.connect();
-    }, 5000);
+    }, 2000);
   }
 
   private connect() {
@@ -78,7 +78,10 @@ export class LiveGameClient {
     const ws = new WebSocket(`ws://127.0.0.1:${this.port}`, { handshakeTimeout: 3000 });
     this.ws = ws;
     if (this.status.state !== 'waiting') this.setStatus({ state: 'waiting', detail: 'Waiting for Rocket League…' });
-    ws.on('open', () => this.setStatus({ state: 'connected', inMatch: false, player: this.player }));
+    ws.on('open', () => {
+      this.tracker.reconnected();
+      this.setStatus({ state: 'connected', inMatch: false, player: this.player });
+    });
     ws.on('message', (buf) => {
       for (const msg of parseEnvelope(buf.toString())) {
         try {

@@ -33,11 +33,14 @@ import { clockLabel, moreOfPrevious, skippableTimer, skipRoutineItemNow, startRo
 import { fmtMinutes } from './lib/format';
 import { formatDate, todayISO } from './lib/dates';
 import { playChime } from './lib/sound';
-import { flushSave, useStore } from './store';
+import { flushSave, saveNow, useStore } from './store';
+import { startGamesCheck } from './gamesRuntime';
+import { gameKey, type GameOutcome } from '../shared/games';
+import { outcomeOf } from './lib/missing';
 import { startMaps } from './mapsRuntime';
 import { startPad } from './lib/padRuntime';
 
-function announce(n: AppNotification | undefined) {
+export function announce(n: AppNotification | undefined) {
   if (!n) return;
   const { toast, data } = useStore.getState();
   toast({
@@ -103,11 +106,15 @@ export function startSyncRuntime() {
   window.rlj.onLiveMatch((m) => {
     let note: AppNotification | undefined;
     let logged: string | undefined;
+    let outcome: GameOutcome = 'known';
     useStore.getState().mutate((d) => {
       const out = applyLiveMatch(d, m);
       note = out.notification;
       if (out.logged) logged = d.matches[d.matches.length - 1].id;
+      if (out.logged || !d.matches.some((x) => gameKey(x) === gameKey(m))) outcome = outcomeOf(out);
     });
+    // The main process keeps the game until the journal with it is on disk.
+    if (m.guid) void saveNow().then((ok) => ok && window.rlj.gameDone(gameKey(m), outcome));
     announce(note);
     if (logged) void recognizeMatch(logged).then(announce);
   });
@@ -152,6 +159,7 @@ export function startSyncRuntime() {
   useStore.subscribe(pushSettings);
   window.rlj.liveReady().then((st) => useStore.setState({ liveStatus: st }));
 
+  startGamesCheck(announce);
   startUpdates();
   startMaps();
   startLeaderboard();

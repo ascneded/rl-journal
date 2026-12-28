@@ -4,6 +4,8 @@
 //   session     freeplay (must NOT be logged) → Ranked 3s win → Honor Duel loss in the same lobby
 //   freeplay    Free Play for FAKE_FREEPLAY_SECONDS (90), then back to the menu (for the offer to track it)
 //               FAKE_ARENA=Labs_Underpass_P: on Underpass
+//   late        a won Ranked 2s match the app only connects to after the kickoff, with a goal and its replay
+//               (FAKE_GUID = its match id)
 //   cancelled   a Ranked 2s match that's cancelled before kickoff (must NOT be logged)
 import { WebSocketServer } from 'ws';
 
@@ -79,8 +81,23 @@ function cancelled(guid) {
   return [ev('MatchCreated', guid), ev('PlayerJoined', guid, { PlayerName: me, PrimaryId: myId }), ev('MatchInitialized', guid), idle, idle, ev('MatchEnded', guid, { WinnerTeamNum: 0 }), ev('MatchDestroyed', guid)];
 }
 
+function late(guid) {
+  let clock = 230;
+  const run = (n, my) =>
+    Array.from({ length: n }, () => {
+      const s = state(guid, 11, my, 0);
+      s.Data.Game.TimeSeconds = clock--;
+      return s;
+    });
+  const goal = ev('GoalScored', guid, { GoalSpeed: 90, GoalTime: 40, Scorer: { Name: me, Shortcut: 1, TeamNum: 0 } });
+  const replay = state(guid, 11, 1, 0, '', true);
+  const end = state(guid, 11, 1, 0, 'Blue');
+  return [...run(8, 0), goal, ev('GoalReplayStart', guid), replay, goal, replay, ev('GoalReplayEnd', guid), ev('CountdownBegin', guid), ev('RoundStarted', guid), ...run(8, 1), end, ev('MatchEnded', guid, { WinnerTeamNum: 0 }), ev('PodiumStart', guid), ev('MatchDestroyed', guid)];
+}
+
 function scenario() {
   const stamp = Date.now();
+  if (mode === 'late') return late(process.env.FAKE_GUID ?? 'FAKE' + stamp);
   if (mode === 'freeplay') {
     const frames = Number(process.env.FAKE_FREEPLAY_SECONDS ?? 90) * 4;
     return [ev('MatchCreated'), ev('RoundStarted'), ...Array.from({ length: frames }, () => state(undefined, 9, 0, 0)), ev('MatchDestroyed')];

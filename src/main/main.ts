@@ -10,6 +10,9 @@ import { integrateAppImage, onWayland, onX11, relaunchUnderXWayland, setLinuxAut
 import { log } from './log';
 import { scheduleRelaunchAfterWindowsUpdate } from './relaunch';
 import type { LiveMatchResult, MainSettings } from '../shared/model';
+import type { GamesCheck, GamesLookup } from '../shared/games';
+import { GameRecords, lookUpGames } from './gameRecords';
+import { rlLogDirs, RlLogReader } from './rlLog';
 import { isAddTime, isCount, isEnded, isReady, isRunning, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
 import { TimerService } from './timer';
 import { createForegroundReader, createFullscreenReader, inGame, type Foreground, type ForegroundReader } from './gameFocus';
@@ -20,7 +23,6 @@ import { PAD_ACTIONS, type PadAction } from '../shared/pad';
 import { OverlayManager, rocketLeagueRunning, type GameScreen } from './overlay';
 import { browserSignIn, Leaderboard, type LbFile } from './leaderboard';
 import { LEADERBOARD, leaderboardOn } from '../shared/leaderboard';
-import { playlistInfo } from '../shared/playlists';
 import { validSeasons } from '../shared/rlSeasons';
 import { MapService } from './maps/mapService';
 import { legacyDirs, readLegacySettings } from './maps/legacy';
@@ -57,6 +59,15 @@ if (process.platform === 'linux') app.commandLine.appendSwitch('enable-features'
 
 log('start', app.getVersion(), process.platform, process.argv.slice(1).join(' '));
 // Linux: the overlay can't stay above the game on native Wayland, so run under XWayland (see linux.ts).
+/** Is this the only one running? Right after an update of the AppImage the old one may still be closing: wait for it. */
+function firstInstance() {
+  for (let left = process.env.APPIMAGE_SILENT_INSTALL ? 30 : 0; ; left--) {
+    if (app.requestSingleInstanceLock()) return true;
+    if (left <= 0) return false;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+  }
+}
+
 const xwaylandRelaunch = relaunchUnderXWayland();
 if (process.platform === 'linux') {
   const ozone = app.commandLine.getSwitchValue('ozone-platform') || (onWayland() ? 'wayland' : 'x11');
@@ -64,7 +75,7 @@ if (process.platform === 'linux') {
 }
 if (xwaylandRelaunch) {
   app.exit(0);
-} else if (!app.requestSingleInstanceLock()) {
+} else if (!firstInstance()) {
   log('another instance is running; handing over and quitting');
   app.quit();
 }
@@ -84,6 +95,28 @@ function takeRelaunchMode(): Exclude<StartMode, 'show'> | null {
 
 function send(channel: string, payload: unknown) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+
+// 1.55: every finished game is on disk before the window hears of it (see gameRecords.ts), and the journal is checked against
+// Rocket League's own log (rlLog.ts).
+let gameRecords: GameRecords | null = null;
+function records() {
+  gameRecords ??= new GameRecords(path.join(app.getPath('userData'), 'games.jsonl'), (m) => log('game record failed', m));
+  return gameRecords;
+}
+const rlLogs = new RlLogReader();
+let lastGamesCheck = '';
+async function checkGames(): Promise<GamesCheck> {
+  const dirs = rlLogDirs({ documents: isWin ? app.getPath('documents') : undefined, installDir: statsApiDir });
+  const { games, from, files } = await rlLogs.read(dirs, live.getStatus().state === 'connected');
+  const inLog = new Set(games.map((g) => g.guid));
+  const not = records().notMine();
+  const all = [...games.filter((g) => !not.has(g.guid)), ...records().logged().filter((g) => !inLog.has(g.guid))];
+  const open = records().waiting();
+  const said = JSON.stringify({ logs: files, games: games.length, waiting: open.length });
+  if (said !== lastGamesCheck) log('games check', said);
+  lastGamesCheck = said;
+  return { found: files > 0, from, games: all, open };
 }
 
 let lastLive = '';
@@ -108,9 +141,11 @@ const live = new LiveGameClient({
       overtime: m.overtime || undefined,
       notStarted: m.notStarted || undefined,
       spectated: m.spectated || undefined,
+      cut: m.cut || undefined,
       players: m.players.length,
       local: !!m.localPlayer,
     });
+    records().add(m);
     if (rendererReady) send('live:match', m);
     else pendingMatches.push(m);
   },
@@ -603,12 +638,11 @@ const updater = new Updater({
     send('update:status', s);
   },
   canRestartQuietly: () => {
-    const s = live.getStatus();
-    // Freeplay / training don't count: restarting then is harmless. Unknown playlist = assume a match.
-    const inMatch = s.state === 'connected' && s.inMatch && (s.playlistId === undefined || playlistInfo(s.playlistId).kind !== 'practice');
+    // Never while Rocket League is open (1.55): between two matches the next one starts before the app is back.
+    const playing = live.getStatus().state === 'connected';
     const away = !win || win.isDestroyed() || !win.isVisible() || win.isMinimized() || !win.isFocused();
-    const quiet = !inMatch && away;
-    if (quiet !== lastQuiet) log('update ready; good moment to restart:', quiet, { inMatch, away });
+    const quiet = !playing && away;
+    if (quiet !== lastQuiet) log('update ready; good moment to restart:', quiet, { playing, away });
     lastQuiet = quiet;
     return quiet;
   },
@@ -782,6 +816,14 @@ function registerIpc() {
     live.configure(cfg.enabled, cfg.port);
     return live.getStatus();
   });
+  ipcMain.handle('games:check', () => checkGames());
+  ipcMain.handle('games:lookup', (_e, wanted: { guid: string; at: string }[]): Promise<GamesLookup> => lookUpGames(records(), app.getPath('userData'), wanted));
+  // The journal with this game is saved (or it doesn't count): nothing to hand over again.
+  ipcMain.on('games:done', (_e, key: string, outcome: string) => {
+    records().done(String(key), outcome === 'not logged' ? 'no' : 'logged');
+    log('game', outcome, String(key).split('|')[1] ?? '');
+  });
+  ipcMain.on('games:log', (_e, what: string, info: unknown) => log('journal:', what, info));
   ipcMain.handle('live:ready', () => {
     rendererReady = true;
     const queued = pendingMatches.splice(0);

@@ -19,6 +19,7 @@ import { MapsPage } from './pages/MapsPage';
 import { PromptPill } from './components/PromptPill';
 import { AboutPage } from './pages/AboutPage';
 import { UpdatesPage } from './pages/UpdatesPage';
+import { MissingGamesPage } from './pages/MissingGamesPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RanksPage } from './pages/RanksPage';
 import { FriendsPage } from './pages/FriendsPage';
@@ -52,7 +53,7 @@ function Sidebar() {
     { icon: ListChecks, label: 'Routines', view: { name: 'routines' }, match: ['routines'] },
     { icon: MapIcon, label: 'Maps', view: { name: 'maps' }, match: ['maps'] },
     { icon: BarChart3, label: 'Statistics', view: { name: 'stats' }, match: ['stats'] },
-    { icon: Link2, label: 'Accounts & Sync', view: { name: 'accounts' }, match: ['accounts'] },
+    { icon: Link2, label: 'Accounts & Sync', view: { name: 'accounts' }, match: ['accounts', 'games'] },
     { icon: Settings, label: 'Settings', view: { name: 'settings' }, match: ['settings'] },
     { icon: History, label: 'Updates', view: { name: 'updates' }, match: ['updates'] },
     { icon: Heart, label: 'About', view: { name: 'about' }, match: ['about'] },
@@ -301,7 +302,8 @@ function TopBar() {
     if (view.name === 'routines') out.push('Routines');
     if (view.name === 'maps') out.push('Maps');
     if (view.name === 'stats') out.push('Statistics');
-    if (view.name === 'accounts') out.push('Accounts & Sync');
+    if (view.name === 'accounts' || view.name === 'games') out.push('Accounts & Sync');
+    if (view.name === 'games') out.push('Missing games');
     if (view.name === 'settings') out.push('Settings');
     if (view.name === 'updates') out.push('Updates');
     if (view.name === 'about') out.push('About');
@@ -424,6 +426,8 @@ function CurrentPage() {
       return <RoutinesPage />;
     case 'accounts':
       return <AccountsPage />;
+    case 'games':
+      return <MissingGamesPage />;
     case 'settings':
       return <SettingsPage />;
     case 'updates':

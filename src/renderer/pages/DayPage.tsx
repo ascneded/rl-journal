@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRightLeft, ChevronDown, ChevronLeft, ChevronRight, Clock, Eye, EyeOff, Gamepad2, Layers, ListChecks, Merge, Moon, NotebookPen, Pencil, Radio, RotateCcw, Split, Trash2, Trophy, Zap } from 'lucide-react';
+import { MissingBanner } from '../components/MissingBanner';
 import { useStore } from '../store';
 import {
   activityById,
@@ -97,10 +98,13 @@ export function DayPage({ seasonId, dayId }: { seasonId: string; dayId: string }
 
   const remove = async (e: Entry) => {
     const a = activityById(data, e.activityId);
+    // Say what goes away: not only the entry, but the games in it.
+    const games = data.matches.filter((m) => m.entryId === e.id).length;
+    const n = `${games} game${games === 1 ? '' : 's'}`;
     const ok = await confirmDialog({
-      title: `Delete ${a?.name ?? 'entry'}?`,
-      body: e.auto ? 'This entry was added by automatic sync. Its tracked match details will be deleted too.' : undefined,
-      confirmLabel: 'Delete',
+      title: `Delete ${games ? `${n} of ` : ''}${a?.name ?? 'entry'}?`,
+      body: games ? `${games === 1 ? 'This game is' : `All ${n} are`} taken out of your journal, with the results and stats. For 90 days you can bring ${games === 1 ? 'it' : 'them'} back in Accounts & Sync → Missing games.` : undefined,
+      confirmLabel: games ? `Delete ${n}` : 'Delete',
       danger: true,
     });
     if (!ok) return;
@@ -179,6 +183,7 @@ export function DayPage({ seasonId, dayId }: { seasonId: string; dayId: string }
 
   return (
     <div className="page">
+      <MissingBanner date={day.date} />
       <div className="page-header">
         <div>
           <div className="row" style={{ gap: 12 }}>

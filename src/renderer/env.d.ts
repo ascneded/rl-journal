@@ -3,6 +3,7 @@ import type { LegacyLoaderSettings, MapJob, MapLoadSource, MapsState, PickerKey 
 import type { OverlayPrompt } from '../shared/prompt';
 import type { PadAction, PadExtraInfo, PadStyle, XboxInfo } from '../shared/pad';
 import type { LbBoard, LbFound, LbGame, LbPlayer, LbSharedGame, LbStatus, LbSummary, LbToday } from '../shared/leaderboard';
+import type { GameOutcome, GamesCheck, GamesLookup } from '../shared/games';
 import type { TimerAction, TimerCompletion, TimerStart, TimerState } from '../shared/timer';
 
 export interface StatsApiStatus {
@@ -18,7 +19,8 @@ declare global {
   interface Window {
     rlj: {
       loadData(): Promise<unknown | null>;
-      saveData(data: unknown): Promise<void>;
+      /** False when it couldn't be saved. */
+      saveData(data: unknown): Promise<boolean>;
       dataFolder(): Promise<string>;
       openDataFolder(): Promise<void>;
       exportData(json: string): Promise<boolean>;
@@ -30,6 +32,13 @@ declare global {
       onLiveStatus(cb: (s: LiveStatus) => void): () => void;
       onLiveMatch(cb: (m: LiveMatchResult) => void): () => void;
       onLivePlayers(cb: (p: LocalPlayer[]) => void): () => void;
+      /** 1.55: the matches in Rocket League's own log, and finished games the journal never confirmed. */
+      gamesCheck(): Promise<GamesCheck>;
+      gamesLookup(wanted: { guid: string; at: string }[]): Promise<GamesLookup>;
+      /** This game (gameKey) is dealt with and saved. */
+      gameDone(key: string, outcome: GameOutcome): void;
+      /** A line for main.log (no names). */
+      gamesLog(what: string, info: unknown): void;
       statsApiStatus(dir?: string): Promise<StatsApiStatus>;
       statsApiSetup(dir?: string): Promise<StatsApiSetupResult & { webPort?: number }>;
       /** Null when cancelled; dir is null when the picked folder isn't (near) a Rocket League install. */

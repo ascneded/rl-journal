@@ -4,6 +4,7 @@ import {
   DATA_VERSION,
   clampOverlayScale,
   cleanFriends,
+  cleanRemovedGames,
   cleanRljPlayers,
   cleanProfile,
   OVERLAY_SIZE_PCT,
@@ -31,7 +32,7 @@ import {
 } from '../../shared/model';
 import type { MapSort } from '../../shared/maps';
 import { DEFAULT_GAME_MODES, HONOR_DUEL_KEY, keyForLegacyName, playlistInfo, PRACTICE_MODE_NAMES, PRIVATE_KEYS } from '../../shared/playlists';
-import { addDays, diffDays, toISO, todayISO } from './dates';
+import { addDays, diffDays, isoFromTimestamp, toISO, todayISO } from './dates';
 import { fmtMinutes, fmtNum, uid } from './format';
 
 export const DEFAULT_SEASON_DAYS = 90;
@@ -173,6 +174,13 @@ export function normalizeData(raw: any): AppData {
   if (friends.length) data.friends = friends;
   const rlj = cleanRljPlayers(raw.rljPlayers);
   if (rlj.length) data.rljPlayers = rlj;
+  // 1.55: deleted games (kept a while) and missing games the user doesn't want.
+  const removed = cleanRemovedGames(raw.removedGames);
+  if (removed.length) data.removedGames = removed;
+  if (Array.isArray(raw.gamesLeftOut)) {
+    const out = raw.gamesLeftOut.filter((x: unknown) => typeof x === 'string');
+    if (out.length) data.gamesLeftOut = out;
+  }
   for (const k of REMOVED_SETTINGS) delete (data.settings as any)[k];
   // 1.21: what the notifications last said about your rank: dropped if it's not readable.
   const rn = (data.settings as any).rankNotify;
@@ -1444,6 +1452,55 @@ export function deleteMatch(data: AppData, matchId: string): boolean {
   }
   trimRoutineLogs(day, entry.activityId, 'amount');
   return true;
+}
+
+/** 1.55: say who won a tracked game whose result isn't known. */
+export function setMatchResult(data: AppData, matchId: string, result: 'win' | 'loss'): boolean {
+  const match = data.matches.find((m) => m.id === matchId);
+  if (!match || match.result !== 'unknown') return false;
+  match.result = result;
+  delete match.cut;
+  const entry = findDay(data, match.seasonId, match.dayId)?.entries.find((e) => e.id === match.entryId);
+  if (entry) {
+    entry.wins = (entry.wins ?? 0) + (result === 'win' ? 1 : 0);
+    entry.losses = (entry.losses ?? 0) + (result === 'loss' ? 1 : 0);
+  }
+  return true;
+}
+
+/** How long after (or before) something that was logged a game most likely belongs to the same day. */
+const SAME_DAY_MS = 5 * 3600_000;
+
+/**
+ * 1.55: the day a game from earlier belongs to. Days don't have to end at midnight, so what was logged around that time says
+ * which day was open; else the time days end at, or the calendar (the night belongs to the day before).
+ */
+export function dayOfGame(data: AppData, at: string): string {
+  const s = data.settings;
+  const t = Date.parse(at);
+  const calendar = isoFromTimestamp(at);
+  if (!s.endDayManually) return calendar;
+  let before: { t: number; date: string } | undefined;
+  let after: { t: number; date: string } | undefined;
+  const see = (when: string | undefined, date: string) => {
+    const w = Date.parse(when ?? '');
+    // The day is the game's own date or the one before it, never another one (a session can be moved to any day).
+    if (!Number.isFinite(w) || Math.abs(w - t) > SAME_DAY_MS || (date !== calendar && date !== addDays(calendar, -1))) return;
+    if (w <= t && (!before || w > before.t)) before = { t: w, date };
+    if (w >= t && (!after || w < after.t)) after = { t: w, date };
+  };
+  for (const m of data.matches) see(m.at, m.date);
+  for (const season of data.seasons) {
+    for (const d of season.days) {
+      if (d.date !== calendar && d.date !== addDays(calendar, -1)) continue;
+      for (const e of d.entries) for (const x of e.sessions ?? []) see(x.at, d.date);
+    }
+  }
+  if (before && after && before.date === after.date) return before.date;
+  if (s.dayEndTime) return dateAt(new Date(t), s.dayEndTime);
+  const nearest = before && after ? (t - before.t <= after.t - t ? before : after) : before ?? after;
+  if (nearest) return nearest.date;
+  return new Date(t).getHours() < 5 ? addDays(calendar, -1) : calendar;
 }
 
 /** After work left a day, its routine items keep only what the day still has (and open again if that's not enough). */

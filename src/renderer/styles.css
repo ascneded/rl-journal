@@ -5845,3 +5845,23 @@ button.place-chip:hover {
 .routine-item .place-chip {
   max-width: 112px;
 }
+
+/* 1.55: missing games */
+.missing-banner { align-items: center; margin-bottom: 16px; }
+.missing-page > .callout { margin-bottom: 4px; }
+.mg-card { padding: 4px 16px; }
+.mg-row { display: flex; align-items: center; gap: 14px; min-height: 46px; border-bottom: 1px solid var(--border); }
+.mg-row:last-child { border-bottom: 0; }
+.mg-when { width: 132px; flex: none; }
+.mg-mode { width: 124px; flex: none; }
+.mg-account { display: flex; align-items: center; gap: 6px; width: 140px; flex: none; }
+.mg-result { min-width: 78px; font-weight: 600; }
+.mg-result.up { color: var(--good-text); }
+.mg-result.down { color: var(--bad-text); }
+.mg-result.muted { font-weight: 400; }
+.mg-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.who-won { display: inline-flex; gap: 6px; }
+.who-won .on-win { border-color: var(--good); background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good-text); }
+.who-won .on-loss { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad-text); }
+.spin { animation: rlj-spin 0.9s linear infinite; }
+@keyframes rlj-spin { to { transform: rotate(360deg); } }

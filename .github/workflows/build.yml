@@ -51,11 +51,12 @@ jobs:
           timeout 90 xvfb-run -a release/RL-Journal-x86_64.AppImage --no-sandbox 2>&1 | tee smoke.log || true
           grep -q RLJ_SMOKE_OK smoke.log
 
-      # Three checks side by side, each on its own display:
+      # Four checks side by side, each on its own display:
       # - Wayland desktop -> XWayland, the overlay and the map picker above other windows, pause while out of the game
       # - Free Play tracking with Rocket League installed through Heroic, from an update that turned the Stats API off
       # - The shared leaderboard, with its server's code on this computer
-      - name: Linux checks (overlay, map picker, Free Play tracking, leaderboard)
+      # - Missing games: found in Rocket League's own log, a match joined late, the app killed
+      - name: Linux checks (overlay, map picker, Free Play tracking, leaderboard, missing games)
         if: matrix.target == 'linux'
         run: |
           sudo apt-get install -y -qq x11-utils xdotool openbox xterm imagemagick
@@ -70,16 +71,21 @@ jobs:
           overlay=$!
           timeout 150 xvfb-run -n 94 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; APPIMAGE_EXTRACT_AND_RUN=1 bash scripts/ci-leaderboard-check.sh $app linux-shots" > leaderboard.log 2>&1 &
           leaderboard=$!
+          timeout 150 xvfb-run -n 95 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; APPIMAGE_EXTRACT_AND_RUN=1 bash scripts/ci-games-check.sh $app linux-shots" > games.log 2>&1 &
+          games=$!
           timeout 240 xvfb-run -n 92 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; bash scripts/ci-freeplay-check.sh $app linux-shots" > freeplay.log 2>&1 || true
-          wait $overlay $leaderboard || true
+          wait $overlay $leaderboard $games || true
           cat overlay.log
           echo "================ Free Play"
           cat freeplay.log
           echo "================ Leaderboard"
           cat leaderboard.log
+          echo "================ Missing games"
+          cat games.log
           grep -q OVERLAY_CHECK_OK overlay.log
           grep -q FREEPLAY_CHECK_OK freeplay.log
           grep -q LEADERBOARD_CHECK_OK leaderboard.log
+          grep -q GAMES_CHECK_OK games.log
 
       - name: Keep the screenshots of the Linux checks
         if: always() && matrix.target == 'linux'
@@ -187,7 +193,7 @@ jobs:
   cachyos:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -200,7 +206,7 @@ jobs:
       - name: Let the kernel make pretend controllers
         run: sudo modprobe uhid || { sudo apt-get update -qq; sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)"; sudo modprobe uhid; }
 
-      - name: Free Play tracking, overlay, shortcuts, away pause, controller and leaderboard in a KDE Wayland session
+      - name: Free Play tracking, overlay, shortcuts, away pause, controller, leaderboard and missing games in a KDE Wayland session
         run: |
           docker run --rm --privileged -v "$PWD:/work" -w /work cachyos/cachyos:latest bash -c '
             pacman -Syu --noconfirm --needed kwin xorg-xwayland xorg-xwininfo xorg-xprop xdotool xterm foot nodejs npm dbus gtk3 nss alsa-lib libxss libnotify imagemagick spectacle ttf-dejavu mesa libcap procps-ng python 2>&1 | tail -3
