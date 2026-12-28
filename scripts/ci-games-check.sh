@@ -14,7 +14,9 @@ port=9389 live=49197
 game="$work/ssd/rocketleague"
 if [[ "$1" == *.AppImage ]]; then
   run=("$(readlink -f "$1")" --no-sandbox)
-  export HOME="$work/home" RLJ_FIND_INSTALL=1
+  # (Its own temp folder: another check may be unpacking the same AppImage right now.)
+  export HOME="$work/home" TMPDIR="$work/tmp" RLJ_FIND_INSTALL=1
+  mkdir -p "$TMPDIR"
   unset XDG_CONFIG_HOME XDG_DATA_HOME
   prefix="$work/ssd/prefixes/rl"
   logs="$prefix/pfx/drive_c/users/steamuser/Documents/My Games/Rocket League/TAGame/Logs"
