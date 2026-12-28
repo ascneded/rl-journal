@@ -234,7 +234,21 @@ export interface MatchRecord {
   friendIds?: string[];
   /** 1.44: the other players of the game (private matches: only your teammates, see `opponents` for the rest). */
   others?: OtherPlayer[];
+  /** 1.53: friends who have this game in their own journal, for games that don't tell by themselves that they were in it. */
+  met?: MetFriend[];
   source: 'game';
+}
+
+/** 1.53: a friend in one of your games, known because both journals have it. */
+export interface MetFriend {
+  /** Their id on the leaderboard (Friend.playerId). */
+  player: string;
+  /** On your team. */
+  mate?: boolean;
+  /** The account they played on; "#…" while you haven't seen it in a game yourself. */
+  account?: string;
+  /** Private matches: neither of you seems to have had a teammate. */
+  solo?: boolean;
 }
 
 export interface AppNotification {

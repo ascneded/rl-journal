@@ -1,8 +1,8 @@
 // 1.52: your own numbers with a friend, shown on their profile. Worked out from the games in your journal in which the
-// friend was seen on any of their accounts, so nothing new is asked or sent.
+// friend was seen on any of their accounts, or (1.53) that are in both journals (lib/met.ts).
 import type { Account, AppData, Friend, MatchRecord, Platform } from '../../shared/model';
 import { playlistInfo } from '../../shared/playlists';
-import { gamesTogether, isPrivateMatch, matchOutcome, otherPlayers, type GameTogether } from './friends';
+import { gamesTogether, isPrivateMatch, matchOutcome, otherPlayers, seenInGame, type GameTogether } from './friends';
 import { platformFromId } from './sync';
 
 export interface Tally {
@@ -31,13 +31,20 @@ export function gameKind(m: Pick<MatchRecord, 'playlistId' | 'mode'>): GameKind 
 
 /** A private match of just you and this friend. */
 export function isDuel(m: MatchRecord, friendId: string): boolean {
-  return isPrivateMatch(m) && m.friendIds?.length === 1 && m.friendIds[0] === friendId && (m.opponents?.length ?? 1) === 1 && !m.others?.some((p) => p.mate);
+  if (!isPrivateMatch(m) || m.friendIds?.length !== 1 || m.friendIds[0] !== friendId) return false;
+  if (m.others?.some((p) => p.mate) || m.met?.some((p) => p.mate)) return false;
+  if (m.opponents) return m.opponents.length === 1;
+  // An older game doesn't say how many were in it. 1.53: both journals together mostly do.
+  return !m.met?.some((p) => !p.solo);
 }
 
 /** One of your friend's accounts, with each of yours that met it. */
 export interface TheirAccount {
+  key: string;
   /** Missing: games where the account isn't known (chosen by hand). */
   id?: string;
+  /** 1.53: one of their accounts you haven't seen in a game yourself yet, so it has no name (1, 2, …). */
+  unseen?: number;
   /** The in-game name it had last. */
   name?: string;
   platform: Platform;
@@ -105,19 +112,28 @@ const most = <T,>(list: T[], key: (x: T) => string): [string, number] | undefine
   return [...n].sort((a, b) => b[1] - a[1])[0];
 };
 
+function nameOf(data: AppData, account: string): string | undefined {
+  for (let i = data.matches.length - 1; i >= 0; i--) {
+    const p = otherPlayers(data.matches[i]).find((x) => x.primaryId?.trim().toLowerCase() === account);
+    if (p) return p.name;
+  }
+  return undefined;
+}
+
 export function together(data: AppData, friend: Friend): Together {
   const games = gamesTogether(data, friend.primaryIds, friend.id); // newest first
-  const ids = new Set(friend.primaryIds.map((a) => a.trim().toLowerCase()));
   const out: Together = { games: games.length, all: kinds(), mates: none(), against: none(), accounts: [], bestStreak: 0 };
   const theirs = new Map<string, TheirAccount>();
   for (const { match, mate } of games) {
     const kind = gameKind(match);
     add(out.all[kind], match);
     if (kind !== 'private') add(mate ? out.mates : out.against, match);
-    const p = otherPlayers(match).find((x) => x.primaryId && ids.has(x.primaryId.trim().toLowerCase()));
-    const key = p?.primaryId?.trim().toLowerCase() ?? '';
+    const p = seenInGame(match, friend.primaryIds);
+    const id = p ? p.primaryId : match.met?.find((x) => x.player === friend.playerId)?.account;
+    const key = id?.trim().toLowerCase() ?? '';
     let a = theirs.get(key);
-    if (!a) theirs.set(key, (a = { id: p?.primaryId, name: p?.name, platform: platformFromId(p?.primaryId), games: 0, all: kinds(), mine: [] }));
+    if (!a) theirs.set(key, (a = { key, id, platform: platformFromId(id), games: 0, all: kinds(), mine: [] }));
+    a.name ??= p?.name;
     a.games++;
     add(a.all[kind], match);
     const account = data.accounts.find((x) => x.id === match.accountId);
@@ -128,6 +144,12 @@ export function together(data: AppData, friend: Friend): Together {
   }
   // Most games first, unknown accounts last.
   out.accounts = [...theirs.values()].sort((a, b) => Number(!a.id) - Number(!b.id) || b.games - a.games);
+  let unseen = 0;
+  for (const a of out.accounts) {
+    if (a.id?.startsWith('#')) a.unseen = ++unseen;
+    // Its name from any game you saw it in, also one without this friend on your list yet.
+    else if (a.id) a.name ??= nameOf(data, a.key);
+  }
   for (const a of out.accounts) a.mine.sort((x, y) => Number(!x.account) - Number(!y.account) || y.games - x.games);
   out.duels = duelsWith(friend, games);
   if (!games.length) return out;

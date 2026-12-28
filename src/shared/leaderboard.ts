@@ -1,6 +1,7 @@
 // 1.43 (owner's wish): the shared leaderboard. Optional: nothing is sent until the player joins with Discord.
 // Only this summary leaves the PC: a name, the rank, the day you're on, and per day the timed training minutes, ranked
-// games, wins and losses. The online part is server/worker.ts, in the owner's Cloudflare account.
+// games, wins and losses. While the profile is shown also the profile and (1.53) the logged games as scrambled codes.
+// The online part is server/worker.ts, in the owner's Cloudflare account.
 
 /** The online part (server/, a Cloudflare Worker). Empty = the leaderboard doesn't show in the app at all. */
 export const LEADERBOARD = { url: 'https://rl-journal-leaderboard.skullend.workers.dev' };
@@ -57,6 +58,24 @@ export const LB_ACTIVITIES = 8;
 /** Most connected accounts of one player, and most accounts asked about at once. */
 export const LB_ACCOUNTS = 50;
 export const LB_ASK = 500;
+/** 1.53: most games sent, or asked about, at once. */
+export const LB_GAME_ASK = 500;
+
+/** 1.53: a game in your journal. Its id and your account only leave the PC as hashes (src/main/leaderboard.ts). */
+export interface LbGame {
+  guid: string;
+  account?: string;
+  /** The team you were on: 0 = blue, 1 = orange. */
+  team?: 0 | 1;
+  /** As far as the journal can tell you had no teammate. */
+  solo: boolean;
+}
+
+/** 1.53: a game of yours that another connected player logged too, as they saw it. */
+export interface LbSharedGame extends LbGame {
+  /** The player's id for friends. `account` is "#…" while you haven't seen that account in a game yourself. */
+  id: string;
+}
 
 /** 1.44: an account from your games that belongs to an RL Journal player. */
 export interface LbFound {

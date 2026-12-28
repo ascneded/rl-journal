@@ -25,7 +25,7 @@ import {
 } from './lib/journal';
 import { leaderboardOn } from '../shared/leaderboard';
 import { leaderboardSummary } from './lib/leaderboard';
-import { recognize, recognizeMatch } from './lib/recognize';
+import { findSharedGames, recognize, recognizeMatch } from './lib/recognize';
 import { currentDate } from './lib/journal';
 import { shortcutLabel } from './lib/shortcut';
 import type { AppData } from '../shared/model';
@@ -171,7 +171,26 @@ function startLeaderboard() {
     clearTimeout(timer);
     timer = setTimeout(push, ms);
   };
+  // 1.53: games friends have in their journal too. Looked for at the start, when a game or a friend was added, when you
+  // open a page about friends, and a few times a day (their app may send theirs later).
+  let looking: ReturnType<typeof setTimeout> | undefined;
+  let looked = 0;
+  const look = (ms: number) => {
+    clearTimeout(looking);
+    looking = setTimeout(() => {
+      looked = Date.now();
+      void findSharedGames().then(announce);
+    }, ms);
+  };
+  const friendKey = (s: AppData) => (s.friends ?? []).map((f) => f.playerId ?? '').join();
+  const showing = (s: { state: string; share?: boolean }) => s.state === 'joined' && !!s.share;
   useStore.subscribe((s, prev) => {
+    if (showing(s.leaderboard)) {
+      if (!showing(prev.leaderboard)) look(3000);
+      else if (s.data !== prev.data && friendKey(s.data) !== friendKey(prev.data)) look(500);
+      else if (s.data.matches.length !== prev.data.matches.length) look(60_000);
+      else if (s.view !== prev.view && (s.view.name === 'player' || s.view.name === 'friends') && Date.now() - looked > 10 * 60_000) look(0);
+    }
     // Players who connected since the last time: at the start (or when you connect) and once a day.
     if (s.leaderboard.share && !prev.leaderboard.share) void recognize();
     if (!joined()) return;
@@ -180,6 +199,7 @@ function startLeaderboard() {
   });
   setInterval(push, 30 * 60_000);
   setInterval(() => void recognize(), 24 * 3600_000);
+  setInterval(() => look(0), 6 * 3600_000);
   window.rlj.onLeaderboardStatus((leaderboard) => useStore.setState({ leaderboard }));
   void window.rlj.leaderboardGet().then((leaderboard) => leaderboard && useStore.setState({ leaderboard }));
 }

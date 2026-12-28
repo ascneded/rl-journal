@@ -123,6 +123,6 @@ describe('the profile', () => {
   });
 
   it('says it when there are no games yet', () => {
-    expect(html()).toContain('No games together in your journal yet');
+    expect(html()).toContain('No games together found yet');
   });
 });

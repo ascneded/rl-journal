@@ -1,9 +1,10 @@
 // 1.43: the shared leaderboard's online part, a Cloudflare Worker with a D1 database.
 // Discord only tells it who somebody is: it asks for the Discord id, keeps that, and throws the Discord keys away.
 // A player can only change their own rows. Others see totals and averages, and (1.50) the day that's going on now and
-// the MVP of the day before (1.52: and who still has to end that day); nobody can read anybody's older days.
+// the MVP of the day before (1.52: and who still has to end that day); nobody can read anybody's older days. 1.53: about
+// a single game somebody can only ask when they logged that same game themselves.
 import { currentSeason, seasonCalendar } from '../src/shared/rlSeasons';
-import { LB_ACCOUNTS, LB_ACTIVITIES, LB_ASK, LB_FROM, LB_GAME_POINTS, LB_MVP_FROM, LB_PICTURE_MAX, LB_PORT, lbPoints, type LbToday } from '../src/shared/leaderboard';
+import { LB_ACCOUNTS, LB_ACTIVITIES, LB_ASK, LB_FROM, LB_GAME_ASK, LB_GAME_POINTS, LB_MVP_FROM, LB_PICTURE_MAX, LB_PORT, lbPoints, type LbToday } from '../src/shared/leaderboard';
 
 interface Statement {
   bind(...values: unknown[]): Statement;
@@ -22,6 +23,8 @@ const LOGIN_MS = 10 * 60_000;
 const NAME_MAX = 40;
 const MAX_DAYS = 400;
 const MAX_BODY = 250_000;
+/** Most games kept of one player. */
+const MAX_GAMES = 30_000;
 
 class Refuse extends Error {
   constructor(
@@ -305,7 +308,7 @@ export function cleanProfile(raw: any) {
 
 async function saveProfile(id: string, body: any, env: Env) {
   if (body.off) {
-    await env.DB.batch(['profiles', 'accounts'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)));
+    await env.DB.batch(['profiles', 'accounts', 'games'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id = ?`).bind(id)));
     return { ok: true };
   }
   if (!(await env.DB.prepare('SELECT 1 AS ok FROM players WHERE id = ?').bind(id).first())) throw new Refuse('NOT_JOINED');
@@ -343,6 +346,51 @@ async function recognize(id: string, body: any, env: Env) {
   return { players: results };
 }
 
+/** 1.53: scrambled ids of games and accounts in them (the first 22 characters of a SHA-256 in base64url). */
+const isCode = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{22}$/.test(v);
+const codes = (raw: unknown): string[] => (Array.isArray(raw) ? [...new Set(raw.filter(isCode))].slice(0, LB_GAME_ASK) : []);
+
+/** Games as they're stored: [game, account, team (0 / 1), without teammates]. */
+export function cleanGames(raw: unknown): [string, string | null, number | null, number][] {
+  if (!Array.isArray(raw)) return [];
+  const out = new Map<string, [string, string | null, number | null, number]>();
+  for (const g of raw.slice(0, LB_GAME_ASK)) {
+    if (!Array.isArray(g) || !isCode(g[0])) continue;
+    out.set(g[0], [g[0], isCode(g[1]) ? g[1] : null, g[2] === 0 || g[2] === 1 ? g[2] : null, g[3] ? 1 : 0]);
+  }
+  return [...out.values()];
+}
+
+/** The games in your journal, only while you show your profile. A game sent again replaces what it had. */
+async function saveGames(id: string, body: any, env: Env) {
+  if (!(await env.DB.prepare('SELECT 1 AS ok FROM profiles WHERE player_id = ?').bind(id).first())) throw new Refuse('NOT_SHARED');
+  const list = cleanGames(body.games);
+  const have = list.length ? (await env.DB.prepare('SELECT COUNT(*) AS n FROM games WHERE player_id = ?').bind(id).first()).n : 0;
+  if (have + list.length > MAX_GAMES) throw new Refuse('TOO_MANY');
+  const v = (i: number) => `json_extract(value, '$[${i}]')`;
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM games WHERE player_id = ?1 AND game IN (SELECT value FROM json_each(?2))').bind(id, JSON.stringify(codes(body.gone))),
+    env.DB.prepare(
+      `INSERT INTO games (game, player_id, account, team, solo) SELECT ${v(0)}, ?1, ${v(1)}, ${v(2)}, ${v(3)} FROM json_each(?2) WHERE true
+       ON CONFLICT (game, player_id) DO UPDATE SET account = excluded.account, team = excluded.team, solo = excluded.solo`,
+    ).bind(id, JSON.stringify(list)),
+  ]);
+  return { ok: true };
+}
+
+/** Which players here logged these games too. Only for games you logged yourself. */
+async function sharedGames(id: string, body: any, env: Env) {
+  const { results } = await env.DB.prepare(
+    `SELECT g.game, t.tag AS id, g.account, g.team, g.solo FROM json_each(?1) j
+     CROSS JOIN games mine ON mine.game = j.value AND mine.player_id = ?2
+     CROSS JOIN games g ON g.game = mine.game AND g.player_id <> ?2
+     JOIN players p ON p.id = g.player_id JOIN tags t ON t.player_id = p.id WHERE p.hidden = 0`,
+  )
+    .bind(JSON.stringify(codes(body.games)), id)
+    .all();
+  return { games: results };
+}
+
 /** A player's profile, found by the name on the board. Whole hours only, like the board. */
 async function player(id: string, body: any, env: Env) {
   const r = await env.DB.prepare(
@@ -371,7 +419,7 @@ async function player(id: string, body: any, env: Env) {
 
 /** Deletes everything about the player. */
 async function leave(id: string, env: Env) {
-  await env.DB.batch(['days WHERE player_id', 'profiles WHERE player_id', 'accounts WHERE player_id', 'tags WHERE player_id', 'mvps WHERE player_id', 'open_days WHERE player_id', 'players WHERE id', 'sessions WHERE discord_id', 'logins WHERE discord_id'].map((t) => env.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
+  await env.DB.batch(['days WHERE player_id', 'profiles WHERE player_id', 'accounts WHERE player_id', 'games WHERE player_id', 'tags WHERE player_id', 'mvps WHERE player_id', 'open_days WHERE player_id', 'players WHERE id', 'sessions WHERE discord_id', 'logins WHERE discord_id'].map((t) => env.DB.prepare(`DELETE FROM ${t} = ?`).bind(id)));
   return { ok: true };
 }
 
@@ -412,6 +460,10 @@ async function handle(req: Request, env: Env): Promise<Response> {
       return json(await player(id, body, env));
     case '/recognize':
       return json(await recognize(id, body, env));
+    case '/games':
+      return json(await saveGames(id, body, env));
+    case '/shared-games':
+      return json(await sharedGames(id, body, env));
     case '/profile':
       return json(await saveProfile(id, body, env));
     case '/leave':

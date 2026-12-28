@@ -136,6 +136,11 @@ export function addPlayer(data: AppData, player: { id: string; name: string }): 
   return friend;
 }
 
+/** The player in a game who used one of these accounts. */
+export function seenInGame(m: MatchRecord, accounts: string[]): OtherPlayer | undefined {
+  return otherPlayers(m).find((x) => x.primaryId && accounts.some((a) => same(a, x.primaryId!)));
+}
+
 export interface GameTogether {
   match: MatchRecord;
   /** On your team (else against you). */
@@ -145,10 +150,13 @@ export interface GameTogether {
 /** Every game with somebody, on any of these accounts, newest first. */
 export function gamesTogether(data: AppData, accounts: string[], friendId?: string): GameTogether[] {
   const ids = new Set(accounts.map((a) => a.trim().toLowerCase()));
+  const player = friendId && friendById(data, friendId)?.playerId;
   const out: GameTogether[] = [];
   for (const match of data.matches) {
     const p = otherPlayers(match).find((x) => x.primaryId && ids.has(x.primaryId.trim().toLowerCase())) as OtherPlayer | undefined;
-    if (p || (friendId && match.friendIds?.includes(friendId))) out.push({ match, mate: !!p?.mate });
+    // 1.53: or their own journal has this game too (lib/met.ts).
+    const met = !p && player ? match.met?.find((x) => x.player === player) : undefined;
+    if (p || met || (friendId && match.friendIds?.includes(friendId))) out.push({ match, mate: !!(p ?? met)?.mate });
   }
   return out.sort((a, b) => Date.parse(b.match.at) - Date.parse(a.match.at));
 }
@@ -176,6 +184,8 @@ export function playedText(data: AppData, m: MatchRecord): string {
   const names = (mate: boolean) => {
     const list = otherPlayers(m).filter((p) => !!p.mate === mate);
     const known = list.map((p) => knownPlayer(data, p)).filter((k) => k && !(k.friend && m.friendIds?.includes(k.friend.id)));
+    const met = (m.met ?? []).filter((x) => !!x.mate === mate).map((x) => data.friends?.find((f) => f.playerId === x.player));
+    for (const f of met) if (f && !m.friendIds?.includes(f.id)) known.push({ name: f.name, friend: f });
     return [...new Set(known.map((k) => k!.name))].join(' & ');
   };
   const [mates, against] = [names(true), names(false)];

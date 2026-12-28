@@ -38,6 +38,17 @@ CREATE TABLE IF NOT EXISTS tags (player_id TEXT PRIMARY KEY, tag TEXT NOT NULL U
 CREATE TABLE IF NOT EXISTS mvps (date TEXT PRIMARY KEY, player_id TEXT NOT NULL, minutes INTEGER NOT NULL, games INTEGER NOT NULL) WITHOUT ROWID;
 -- 1.52: the day each player is on and, when it ends by itself, at what moment. The MVP is decided once everyone has ended the day.
 CREATE TABLE IF NOT EXISTS open_days (player_id TEXT PRIMARY KEY, date TEXT NOT NULL, ends INTEGER) WITHOUT ROWID;
+-- 1.53: the games of players who show their profile, so two of them find the ones both logged. `game` is a hash of the
+-- game's own id, `account` the start of a hash of the account it was played on.
+CREATE TABLE IF NOT EXISTS games (
+  game TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  account TEXT,
+  team INTEGER, -- 0 = blue, 1 = orange
+  solo INTEGER NOT NULL, -- 1 = no teammate, as far as the journal can tell
+  PRIMARY KEY (game, player_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS games_player ON games (player_id);
 CREATE INDEX IF NOT EXISTS mvps_player ON mvps (player_id);
 CREATE INDEX IF NOT EXISTS days_date ON days (date);
 -- 1.50: All time counts from season 25 (LB_FROM in src/shared/leaderboard.ts), also for players who don't send anything new.

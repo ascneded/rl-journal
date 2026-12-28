@@ -57,7 +57,8 @@ function Join() {
       </p>
       <p className="muted small">
         <Lock size={13} /> Your notes, routines and friends list never leave this PC. Your Rocket League accounts are connected as scrambled codes: when another connected
-        player has a game with one of them, their app shows your RL Journal name. The accounts in your games are checked the same way and aren't kept. Discord is only used to know it's you: the
+        player has a game with one of them, their app shows your RL Journal name. The accounts in your games are checked the same way and aren't kept. Your games are sent as
+        scrambled codes with the team you were on, so you and your friends find the games that are in both your journals. Discord is only used to know it's you: the
         leaderboard keeps your Discord ID (never your e-mail address), and other players don't see it. You can leave and delete everything at any time.
       </p>
       <form
@@ -169,7 +170,7 @@ function Joined() {
       )}
       {!status.share && (
         <div className="card small lb-share">
-          <span>Other players can't open your full profile or add you as a friend. Show them your picture, title and most trained activities, and let connected players see your RL Journal name when one of your Rocket League accounts is in their game?</span>
+          <span>Other players can't open your full profile or add you as a friend. Show them your picture, title and most trained activities, and let connected players see your RL Journal name when one of your Rocket League accounts is in their game? Your games are then sent as scrambled codes too, to find the ones that are also in your friends' journals.</span>
           <button className="btn small" onClick={() => void window.rlj.leaderboardShare(true)}>
             <Eye size={13} /> Show my profile
           </button>

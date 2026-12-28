@@ -55,7 +55,7 @@ export function FriendStats({ friend }: { friend: Friend }) {
         {t.last && <span className="muted small">Last game: {formatDate(t.last)}</span>}
       </div>
       {!t.games && !duels ? (
-        <div className="card muted small">No games together in your journal yet. They show up here by themselves once you play with or against {friend.name}.</div>
+        <div className="card muted small">No games together found yet. New ones show up here by themselves. Older ones are found once {friend.name}'s app is version 1.53 or newer too: they need to be in both your journals.</div>
       ) : (
         <>
           {tiles.length > 0 && (
@@ -162,10 +162,11 @@ function Accounts({ name, all, accounts }: { name: string; all: ByKind; accounts
           </tr>
           {open &&
             accounts.map((a) => (
-              <Fragment key={a.id ?? 'unknown'}>
+              <Fragment key={a.key}>
                 <tr className="fs-their">
                   <td>
-                    <b>{a.name ?? 'Account not known'}</b> <span className="muted small">{a.id ? [`${name}'s`, PLATFORM[a.platform]].filter(Boolean).join(' · ') : 'you chose them by hand'}</span>
+                    <b>{a.name ?? (a.unseen ? `Account ${a.unseen}` : 'Account not known')}</b>{' '}
+                    <span className="muted small">{a.unseen ? 'gets its name when you next play together on it' : a.id ? [`${name}'s`, PLATFORM[a.platform]].filter(Boolean).join(' · ') : 'you chose them by hand'}</span>
                   </td>
                   {cells(a.all)}
                 </tr>

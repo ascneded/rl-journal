@@ -3,7 +3,7 @@
 // simply still different, and goes out the next time.
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { changedDays, dayKey, openKey, LB_ASK, LB_PORT, type LbBoard, type LbFound, type LbPlayer, type LbRow, type LbStatus, type LbSummary, type LbToday } from '../shared/leaderboard';
+import { changedDays, dayKey, openKey, LB_ASK, LB_GAME_ASK, LB_PORT, type LbBoard, type LbFound, type LbGame, type LbPlayer, type LbRow, type LbSharedGame, type LbStatus, type LbSummary, type LbToday } from '../shared/leaderboard';
 
 export interface LbFile {
   /** The key this PC got when signing in. */
@@ -19,6 +19,8 @@ export interface LbFile {
   share?: boolean;
   /** Hash of the profile as last sent. */
   profileKey?: string;
+  /** 1.53: the games as last sent, by the hash of their id. */
+  games?: Record<string, string>;
 }
 
 export interface LbDeps {
@@ -49,6 +51,9 @@ const text = (e: unknown) => (e instanceof LbError && MESSAGES[e.message]) || 'S
 
 /** Rocket League account ids only leave this PC as hashes. */
 const hashAccount = (id: string) => createHash('sha256').update(`rl:${id.trim().toLowerCase()}`).digest('base64url');
+/** 1.53: so do the ids of games, and the accounts they were played on. Half a hash is plenty, and there can be thousands. */
+const HALF = 22;
+const hashGame = (guid: string) => createHash('sha256').update(`game:${guid.trim().toLowerCase()}`).digest('base64url').slice(0, HALF);
 
 export class Leaderboard {
   private file: LbFile = {};
@@ -65,6 +70,8 @@ export class Leaderboard {
   private accountTaken = false;
   /** Goes up on sign-out / leave, so an answer that was still on its way is ignored. */
   private session = 0;
+  /** Goes up when the games sent before are gone from the server (profile hidden, joined again). */
+  private gamesRound = 0;
   readonly ready: Promise<void>;
 
   constructor(private deps: LbDeps) {
@@ -176,6 +183,7 @@ export class Leaderboard {
       this.file.joined = true;
       this.file.sent = {};
       delete this.file.open;
+      this.forgetGames();
       this.file.share ??= true;
       this.sentProfile = undefined;
       delete this.file.profileKey;
@@ -324,6 +332,63 @@ export class Leaderboard {
     }
   }
 
+  private forgetGames() {
+    this.gamesRound++;
+    delete this.file.games;
+  }
+
+  /**
+   * 1.53: sends the games that are new or changed, and gives back which of them other connected players logged too
+   * (null: couldn't ask, or you don't show your profile). `seen`: the accounts in your games, to tell theirs by name.
+   */
+  async games(list: LbGame[], seen: string[]): Promise<LbSharedGame[] | null> {
+    await this.ready;
+    // The profile goes first: without one the leaderboard takes no games.
+    await this.flush();
+    if (!this.file.joined || !this.file.share || !this.file.token) return null;
+    const round = this.gamesRound;
+    const guids = new Map<string, string>();
+    const rows = new Map<string, unknown[]>();
+    for (const g of list) {
+      const id = hashGame(g.guid);
+      guids.set(id, g.guid);
+      rows.set(id, [id, g.account ? hashAccount(g.account).slice(0, HALF) : null, g.team ?? null, g.solo ? 1 : 0]);
+    }
+    const key = (row: unknown[]) => row.slice(1).join(',');
+    const accounts = new Map(seen.map((a) => [hashAccount(a).slice(0, HALF), a]));
+    try {
+      const sent = this.file.games ?? {};
+      const todo = [...rows.values()].filter((r) => sent[r[0] as string] !== key(r));
+      // An empty journal (a new PC) never takes away what's there.
+      const gone = rows.size ? Object.keys(sent).filter((id) => !rows.has(id)) : [];
+      for (let i = 0; i < Math.max(todo.length, gone.length); i += LB_GAME_ASK) {
+        const [add, drop] = [todo.slice(i, i + LB_GAME_ASK), gone.slice(i, i + LB_GAME_ASK)];
+        await this.ask('/games', { games: add, gone: drop });
+        if (round !== this.gamesRound) return null;
+        const now = { ...this.file.games, ...Object.fromEntries(add.map((r) => [r[0], key(r)])) };
+        for (const id of drop) delete now[id];
+        this.file.games = now;
+        await this.deps.save(this.file);
+      }
+      const out: LbSharedGame[] = [];
+      const ids = [...rows.keys()];
+      for (let i = 0; i < ids.length; i += LB_GAME_ASK) {
+        const { games } = await this.ask('/shared-games', { games: ids.slice(i, i + LB_GAME_ASK) });
+        if (round !== this.gamesRound) return null;
+        for (const g of games as any[]) {
+          const guid = guids.get(g.game);
+          if (!guid) continue;
+          out.push({ guid, id: String(g.id), ...(g.account ? { account: accounts.get(g.account) ?? `#${g.account}` } : {}), ...(g.team === 0 || g.team === 1 ? { team: g.team } : {}), solo: !!g.solo });
+        }
+      }
+      this.deps.log?.('leaderboard games', { mine: rows.size, sent: todo.length, gone: gone.length, shared: out.length });
+      return out;
+    } catch (e) {
+      this.deps.log?.('leaderboard games failed', String(e));
+      return null;
+    }
+  }
+
   /** Show your profile to other players, or take it off the leaderboard. */
   async setShare(on: boolean): Promise<LbStatus> {
     await this.ready;
@@ -336,6 +401,7 @@ export class Leaderboard {
       this.sentProfile = undefined;
       this.accountTaken = false;
       delete this.file.profileKey;
+      this.forgetGames();
       await this.deps.save(this.file);
       if (on) await this.flush();
     } catch (e) {
@@ -348,6 +414,7 @@ export class Leaderboard {
   async signOut(gone = false): Promise<LbStatus> {
     await this.ready;
     this.session++;
+    this.gamesRound++;
     // If the leaderboard can't be reached the key just stays unused.
     if (this.file.token && !gone) void this.request('/signout', {}, this.file.token).catch(() => undefined);
     this.waiting = false;

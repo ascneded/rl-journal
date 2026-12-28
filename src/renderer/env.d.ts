@@ -2,7 +2,7 @@ import type { LiveMatchResult, LiveStatus, LocalPlayer, MainSettings, RlSeasonIn
 import type { LegacyLoaderSettings, MapJob, MapLoadSource, MapsState, PickerKey } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
 import type { PadAction, PadExtraInfo, PadStyle, XboxInfo } from '../shared/pad';
-import type { LbBoard, LbFound, LbPlayer, LbStatus, LbSummary, LbToday } from '../shared/leaderboard';
+import type { LbBoard, LbFound, LbGame, LbPlayer, LbSharedGame, LbStatus, LbSummary, LbToday } from '../shared/leaderboard';
 import type { TimerAction, TimerCompletion, TimerStart, TimerState } from '../shared/timer';
 
 export interface StatsApiStatus {
@@ -83,6 +83,8 @@ declare global {
       leaderboardCancel(): Promise<void>;
       leaderboardPlayer(name: string): Promise<LbPlayer | { error: string }>;
       leaderboardRecognize(accounts: string[]): Promise<LbFound[] | null>;
+      /** 1.53: sends your games (as codes) and gives back the ones other players logged too. */
+      leaderboardGames(list: LbGame[], seen: string[]): Promise<LbSharedGame[] | null>;
       leaderboardShare(on: boolean): Promise<LbStatus | null>;
       leaderboardUpdate(summary: LbSummary): Promise<void>;
       leaderboardBoard(scope: 'season' | 'all'): Promise<LbBoard>;

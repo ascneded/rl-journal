@@ -67,6 +67,10 @@ for (const [i, [name, level, n, minutes, games, wins]] of PLAYERS.entries()) {
   }
 }
 
+// Kestrel's journal has two of the games ci-leaderboard-check.sh puts in the test journal: one as teammates, one against.
+const code = (s: string) => createHash('sha256').update(s).digest('base64url').slice(0, 22);
+await ask('/games', session('200000'), { games: [[code('game:g-old-1'), code('rl:steam|player-0|0'), 1, 0], [code('game:g-old-2'), code('rl:epic|kes-2|0'), 0, 0]] });
+
 const calls: string[] = [];
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', origin);
@@ -75,13 +79,13 @@ createServer(async (req, res) => {
   if (url.pathname === '/test/session') return reply({ token: session(ME) });
   if (url.pathname === '/test/db') {
     const all = (sql: string) => db.prepare(sql).all(ME);
-    return reply({ player: all('SELECT * FROM players WHERE id = ?'), days: all('SELECT * FROM days WHERE player_id = ?'), profile: all('SELECT * FROM profiles WHERE player_id = ?'), accounts: all('SELECT account FROM accounts WHERE player_id = ?'), sessions: all('SELECT discord_id FROM sessions WHERE discord_id = ?').length });
+    return reply({ player: all('SELECT * FROM players WHERE id = ?'), days: all('SELECT * FROM days WHERE player_id = ?'), profile: all('SELECT * FROM profiles WHERE player_id = ?'), accounts: all('SELECT account FROM accounts WHERE player_id = ?'), games: all('SELECT game, team FROM games WHERE player_id = ?'), sessions: all('SELECT discord_id FROM sessions WHERE discord_id = ?').length });
   }
   calls.push(`${req.method} ${url.pathname}`);
   const chunks: Buffer[] = [];
   for await (const c of req) chunks.push(c as Buffer);
   const body = Buffer.concat(chunks);
-  if (['/send', '/join', '/profile', '/recognize'].includes(url.pathname)) console.log(url.pathname, body.toString());
+  if (['/send', '/join', '/profile', '/recognize', '/games', '/shared-games'].includes(url.pathname)) console.log(url.pathname, body.toString());
   const headers = Object.fromEntries(Object.entries(req.headers).filter(([, v]) => typeof v === 'string')) as Record<string, string>;
   const out = await worker.fetch(new Request(url, { method: req.method, headers, body: req.method === 'POST' ? body : undefined }), env);
   res.writeHead(out.status, Object.fromEntries(out.headers)).end(await out.text());

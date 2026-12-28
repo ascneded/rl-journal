@@ -4,6 +4,7 @@
 # - Nothing is asked or sent before joining.
 # - Join with Discord opens the browser, comes back to the app, and the scores arrive (only the summary).
 # - Rocket League accounts are only sent as hashes, and a player of the leaderboard is recognized in a logged game.
+# - Games from before the app saved who was in them are found when the other player's journal has them too.
 # - Another player's profile opens, and hiding your own takes it off the server.
 # - After a restart you're still signed in, and new training is sent.
 # - Leave and delete removes everything from the server.
@@ -33,6 +34,10 @@ const day = j.seasons[0].days[3];
 j.accounts = [{ id: "acc-1", label: "DemoPlayer", platform: "epic", inGameNames: ["DemoPlayer"], color: "#3b82f6", primaryIds: ["Epic|fake-me|0"], liveGame: true, createdAt: at }];
 day.entries.push({ id: "g1", activityId: "act-2s", measure: "amount", amount: 1, wins: 1, losses: 0, auto: true, createdAt: at });
 j.matches = [{ id: "m1", guid: "g-1", at, date: day.date, seasonId: "season-1", dayId: day.id, entryId: "g1", activityId: "act-2s", accountId: "acc-1", playlistId: 11, mode: "Ranked 2s", result: "win", teamScore: 3, opponentScore: 1, others: [{ name: "kes", primaryId: "Steam|player-0|0", mate: true }, { name: "Stranger", primaryId: "Steam|nobody|0" }], source: "game" }];
+// Two older games that do not say who was in them; Kestrel has them in their journal too.
+const old = j.seasons[0].days[1];
+old.entries.push({ id: "g0", activityId: "act-2s", measure: "amount", amount: 2, wins: 2, losses: 0, auto: true, createdAt: at });
+["g-old-1", "g-old-2"].forEach((guid, i) => j.matches.unshift({ id: "o" + i, guid, at: old.date + "T18:0" + i + ":00.000Z", date: old.date, seasonId: "season-1", dayId: old.id, entryId: "g0", activityId: "act-2s", accountId: "acc-1", playlistId: 11, mode: "Ranked 2s", result: "win", teamScore: 3, opponentScore: 1, me: { name: "DemoPlayer", primaryId: "Epic|fake-me|0", teamNum: 1, score: 0, goals: 1, assists: 1, saves: 0, shots: 0, demos: 0 }, source: "game" }));
 fs.writeFileSync(f, JSON.stringify(j));' "$RLJ_USER_DATA"
 
 # The browser: signs in at "Discord" and goes where that sends it.
@@ -97,10 +102,16 @@ click 'aside button, .nav-item' Friends
 shows '1 game together' || fail "the player in the logged game wasn't recognized"
 page "1" leaderboard-4-friends
 click '.friend-match button' 'Add friend'
-shows '1 game as teammates' || fail "the game together isn't with the new friend"
+shows '2 games as teammates' || fail "the old game with the new friend wasn't found"
+grep -q 'g-old' "$work/server.log" && fail "a game's id left this PC unscrambled"
+click 'aside button, .nav-item' Leaderboard
+click '.lb-open' Kestrel
+shows 'since ' || fail "the games together aren't on the friend's profile"
+page "(() => { document.querySelector('.fs-open').click(); const s = document.querySelector('.fs-accounts'); s.scrollIntoView({ block: 'center' }); return s.innerText; })()" leaderboard-5-together
+shows 'Account 1' || fail "the account only known from the other journal is missing"
 click 'aside button, .nav-item' Leaderboard
 click '.lb-foot button' 'Hide my profile'
-db_has 5 '"profile":[],"accounts":[]' || fail "hiding the profile didn't take it off the server"
+db_has 5 '"profile":[],"accounts":[],"games":[]' || fail "hiding the profile didn't take it off the server"
 [ "$(stat -c %a "$RLJ_USER_DATA/leaderboard.json")" = 600 ] || fail "others can read the sign-in"
 node -e 'const f = JSON.parse(require("fs").readFileSync(process.argv[1])); console.log("sign-in kept in the key store:", !!f.locked)' "$RLJ_USER_DATA/leaderboard.json"
 
@@ -119,7 +130,7 @@ db_has 25 '"minutes":125' || fail "new training wasn't sent"
 click '.lb-foot button' 'Leave and delete'
 sleep 0.5
 click '.modal button, [role=dialog] button' 'Leave and delete'
-db_has 5 '{"player":[],"days":[],"profile":[],"accounts":[],"sessions":0}' || fail "leaving didn't delete everything: $(db)"
+db_has 5 '{"player":[],"days":[],"profile":[],"accounts":[],"games":[],"sessions":0}' || fail "leaving didn't delete everything: $(db)"
 shows 'Join the leaderboard' || fail "still on the board after leaving"
 echo "---- main.log"
 cat "$log"
