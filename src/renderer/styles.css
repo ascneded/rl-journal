@@ -5536,13 +5536,113 @@ button.place-chip:hover {
   outline: 2px solid var(--tc);
   outline-offset: 2px;
 }
-.title-tile.locked .title-tile-plate {
-  cursor: default;
-  background: #0f1115;
+/* 1.59: how close a title is: angled blocks, one per day in a row, up to the locked reward. */
+.title-goal {
+  padding: 10px 12px 14px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--tc) 22%, #1c2026);
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--tc) 13%, transparent), transparent 55%),
+    repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.022) 0 2px, transparent 2px 9px),
+    #0c0e12;
 }
-.title-tile.locked .ptitle {
-  filter: grayscale(1) brightness(0.55);
-  animation: none;
+.tg-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.tg-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--tc) 55%, #fff);
+}
+.tg-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: #8b95a3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tg-count b {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+}
+.tg-count span {
+  font-size: 11px;
+  font-weight: 600;
+}
+.tg-track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tg-days {
+  flex: 1;
+  display: flex;
+  gap: 1px;
+}
+/* Each block: an edge (the block itself) with its face inside it, both cut at the same angle. */
+.tg-days span {
+  --cut: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  position: relative;
+  flex: 1;
+  height: 20px;
+  margin-right: -4px;
+  clip-path: var(--cut);
+  background: #343a44;
+}
+.tg-days span::before {
+  content: '';
+  position: absolute;
+  inset: 1.5px 2px;
+  clip-path: var(--cut);
+  background: linear-gradient(#1b1f26, #12151a);
+}
+.tg-days span.on {
+  background: linear-gradient(#fff, color-mix(in srgb, var(--tc) 70%, #fff) 45%, color-mix(in srgb, var(--tc) 60%, #000));
+}
+.tg-days span.on::before {
+  background: linear-gradient(
+    color-mix(in srgb, var(--tc) 62%, #fff) 0 46%,
+    var(--tc) 46%,
+    color-mix(in srgb, var(--tc) 62%, #000)
+  );
+}
+/* The day you're working on. */
+.tg-days span.next {
+  background: color-mix(in srgb, var(--tc) 75%, transparent);
+}
+.tg-days span.next::before {
+  background: linear-gradient(color-mix(in srgb, var(--tc) 16%, #14171c), #101318);
+}
+.tg-reward {
+  position: relative;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  margin: -8px 0 -8px 4px;
+  display: grid;
+  place-items: center;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 45%, #fff), color-mix(in srgb, var(--tc) 55%, #000));
+  color: color-mix(in srgb, var(--tc) 60%, #fff);
+}
+.tg-reward::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  clip-path: inherit;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 30%, #14171c), #0c0e12);
+}
+.tg-reward svg {
+  position: relative;
 }
 .title-tile-foot {
   display: flex;
@@ -5554,11 +5654,6 @@ button.place-chip:hover {
 .title-tile-meta {
   font-size: 12px;
   color: #9ba4ae;
-}
-.title-tile.locked .title-tile-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 @media (prefers-reduced-motion: reduce) {
   .ptitle,
@@ -5838,6 +5933,17 @@ button.place-chip:hover {
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
+}
+
+/* 1.59: who made the update. */
+.upd-by {
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffcf4a;
+}
+
+.upd-by.skully {
+  color: #b79cff;
 }
 
 .upd-row ul {

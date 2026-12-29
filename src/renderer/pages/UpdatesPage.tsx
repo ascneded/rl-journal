@@ -56,6 +56,7 @@ export function UpdatesList({ version, which, onWhich }: { version: string; whic
               <div key={`${u.app ?? ''}${u.version}`} className="upd-row">
                 <div className="upd-version">
                   <b>{u.version}</b>
+                  {u.by && <span className={`upd-by ${u.by.toLowerCase()}`}>by {u.by}</span>}
                   {!u.app && u.version === version && <span className="badge blue">You have this</span>}
                   {which === 'all' && u.app && <span className="muted tiny">{u.app === 'newpath' ? 'NewPath' : 'RL Journal'}</span>}
                 </div>

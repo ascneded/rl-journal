@@ -1,7 +1,7 @@
 // 1.15: Profile: a name, a picture and how many hours went into each training activity.
 // 1.17: your rank (emblem and name) next to the name.
 // 1.27 (owner's wish): Titles: the ranked reward titles you earned ("SEASON 21 WARRIOR"); pick one to show under
-// your name, click one to see its "New item" screen again. Still to earn this season: shown greyed out.
+// your name, click one to see its "New item" screen again. Still to earn this season: a bar shows how close you are; the title itself stays hidden until you have it (1.59).
 import { useMemo, useRef, useState } from 'react';
 import { Award, CalendarDays, Camera, Clock, Dumbbell, Lock, Trash2, Trophy, UserRound } from 'lucide-react';
 import { useStore } from '../store';
@@ -9,7 +9,7 @@ import { currentDate, seasonLabel } from '../lib/journal';
 import { fmtHours, trainingHours } from '../lib/profile';
 import { fmtAvg, rankAvg, rankDef, rankNow } from '../lib/ranks';
 import { formatDate, todayISO } from '../lib/dates';
-import { TITLE_COLORS, TITLE_DAYS, TITLE_LEVELS, shownTitle, titleState, titleText } from '../lib/titles';
+import { TITLE_COLORS, TITLE_DAYS, TITLE_LEVELS, shownTitle, titleState } from '../lib/titles';
 import { TitleText } from '../components/PlayerTitle';
 import { Segmented, confirmDialog } from '../components/ui';
 import { RankEmblem } from '../components/RankEmblem';
@@ -37,6 +37,46 @@ function squarePicture(img: HTMLImageElement): string {
 
 type SortBy = 'hours' | 'name';
 
+/** 1.59: a title still to earn: a block per day in a row up to the locked reward. What the title says stays a secret. */
+function TitleToEarn({ level, days }: { level: number; days: number }) {
+  const top = level === TITLE_LEVELS[TITLE_LEVELS.length - 1];
+  const name = `${rankDef(level).name}${top ? '' : ' or higher'}`;
+  const left = TITLE_DAYS - days;
+  return (
+    <div className="title-tile locked" style={{ ['--tc' as any]: TITLE_COLORS[level] }}>
+      <div className="title-goal">
+        <div className="tg-head">
+          <RankEmblem level={level} size={44} />
+          <div className="tg-name">{name}</div>
+          <div className="tg-count">
+            <b>{days}</b>/{TITLE_DAYS} <span>days</span>
+          </div>
+        </div>
+        <div className="tg-track">
+          <div
+            className="tg-days"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={TITLE_DAYS}
+            aria-valuenow={days}
+            aria-label={`${name}: ${days} of ${TITLE_DAYS} days in a row`}
+          >
+            {Array.from({ length: TITLE_DAYS }, (_, i) => (
+              <span key={i} className={i < days ? 'on' : i === days ? 'next' : ''} />
+            ))}
+          </div>
+          <div className="tg-reward">
+            <Lock size={13} strokeWidth={2.6} />
+          </div>
+        </div>
+      </div>
+      <div className="title-tile-meta">
+        {left} more day{left === 1 ? '' : 's'} in a row to unlock this title
+      </div>
+    </div>
+  );
+}
+
 export function ProfilePage() {
   const data = useStore((s) => s.data);
   const mutate = useStore((s) => s.mutate);
@@ -61,7 +101,7 @@ export function ProfilePage() {
   const avg7 = rank.rank ? rankAvg(rank.rank, 7) : undefined;
   const titles = useMemo(() => titleState(data, today), [data, today]);
   const shown = shownTitle(titles.titles, profile.title);
-  // 1.27: the titles of this season not earned yet (greyed out, with how many days in a row so far).
+  // 1.27: the titles of this season not earned yet (1.59, owner's wish: hidden, with a bar for the days in a row so far).
   const live = titles.liveSeason;
   const toEarn = live === undefined ? [] : TITLE_LEVELS.filter((l) => titles.runs[l] !== undefined && !titles.titles.some((t) => t.season === live && t.level === l));
 
@@ -195,17 +235,7 @@ export function ProfilePage() {
               </div>
             ))}
             {toEarn.map((l) => (
-              <div key={`to-earn-${l}`} className="title-tile locked" style={{ ['--tc' as any]: TITLE_COLORS[l] }}>
-                <div className="title-tile-plate">
-                  <TitleText level={l} text={titleText(live!, l)} />
-                </div>
-                <div className="title-tile-foot">
-                  <span className="title-tile-meta">
-                    <Lock size={12} />
-                    {titles.runs[l] ? `${titles.runs[l]} of ${TITLE_DAYS} days in a row` : `${TITLE_DAYS} days in a row at ${rankDef(l).name}`}
-                  </span>
-                </div>
-              </div>
+              <TitleToEarn key={`to-earn-${l}`} level={l} days={titles.runs[l]} />
             ))}
           </div>
         )}

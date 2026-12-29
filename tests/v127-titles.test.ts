@@ -229,13 +229,28 @@ describe('the Profile page', () => {
     expect(html).not.toContain('title-tile locked');
   });
 
-  it("shows this season's titles still to earn, greyed out", () => {
+  it("shows this season's titles still to earn as bars, without the titles themselves (1.59)", () => {
     const { data, season } = setup();
     days(data, season, 1, 3, 30, 0); // Enthusiast
     const html = render(data, 3, ProfilePage);
     expect(html.split('title-tile locked').length - 1).toBe(4);
-    expect(html).toContain('SEASON 20 WARRIOR');
-    expect(html).toContain('7 days in a row at Warrior');
+    for (const t of ['SEASON 20', 'KAMI!', 'ASCENDED', 'POSSESSED', 'WARRIOR']) expect(html).not.toContain(t);
+    expect(html).toContain('Warrior or higher: 0 of 7 days in a row');
+    expect(html).toContain('Kami!: 0 of 7 days in a row');
+    expect(html.split('role="progressbar"').length - 1).toBeGreaterThanOrEqual(4);
+    expect(html).not.toContain('<span class="on"');
     expect(html).not.toContain('class="profile-title"');
+  });
+
+  it('1.59: the bar fills a block for every day in a row, and the title shows once it is earned', () => {
+    const { data, season } = setup();
+    days(data, season, 1, 13, 75, 8); // Warrior from day 7 on
+    const bar = render(data, 11, ProfilePage);
+    expect(bar).toContain('Warrior or higher: 4 of 7 days in a row');
+    expect(bar.split('<span class="on"').length - 1).toBe(4);
+    expect(bar).not.toContain('SEASON 20 WARRIOR');
+    const earned = render(data, 14, ProfilePage);
+    expect(earned).toContain('SEASON 20 WARRIOR');
+    expect(earned.split('title-tile locked').length - 1).toBe(3);
   });
 });

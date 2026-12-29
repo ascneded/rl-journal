@@ -1,6 +1,9 @@
 // 1.51: every update so far and, in short, what it did (the Updates page). Versions after the last one written here come
 // from release-notes/v<version>.md by themselves: the bold start of each point and its first sentence. A line
-// "<!-- 2026-12-28 -->" in that file gives it a date.
+// "<!-- 2026-12-28 Ascend -->" (or Skully) in that file gives it a date and says who made it.
+
+/** Who makes the updates: Ascend is ascneded on GitHub, Skully is GAGBI123. */
+export type Maker = 'Ascend' | 'Skully';
 
 export interface Update {
   version: string;
@@ -8,12 +11,15 @@ export interface Update {
   date?: string;
   /** Between 1.10.3 and 1.48 there were two apps with version numbers of their own. */
   app?: 'classic' | 'newpath';
+  /** Who published it (1.59); unknown when its notes don't say. */
+  by?: Maker;
   changes: string[];
 }
 
-const both = (version: string, date: string, ...changes: string[]): Update => ({ version, date, changes });
-const classic = (version: string, date: string, ...changes: string[]): Update => ({ version, date, app: 'classic', changes });
-const newpath = (version: string, date: string, ...changes: string[]): Update => ({ version, date, app: 'newpath', changes });
+// One app: Skully's until 1.10.2, both since 1.49.0 (the two written here are Ascend's).
+const both = (version: string, date: string, ...changes: string[]): Update => ({ version, date, by: compareVersions(version, '1.10.2') <= 0 ? 'Skully' : 'Ascend', changes });
+const classic = (version: string, date: string, ...changes: string[]): Update => ({ version, date, app: 'classic', by: 'Skully', changes });
+const newpath = (version: string, date: string, ...changes: string[]): Update => ({ version, date, app: 'newpath', by: 'Ascend', changes });
 
 const WRITTEN: Update[] = [
   both('1.50.0', '2026-12-27', 'MVP of the day on the leaderboard, with a reward and a crown', 'Tidier leaderboard: 7-day averages first, All time counts from Rocket League season 25'),
@@ -134,8 +140,8 @@ export function newerUpdates(notes: Record<string, string>, after = WRITTEN[0].v
     .map(([path, text]): Update | null => {
       const version = /v(\d+\.\d+\.\d+)\.md$/.exec(path)?.[1];
       if (!version || compareVersions(version, after) <= 0) return null;
-      const date = /<!--\s*(\d{4}-\d{2}-\d{2})\s*-->/.exec(text)?.[1];
-      return { version, ...(date ? { date } : {}), changes: briefNotes(text) };
+      const [, date, by] = /<!--\s*(\d{4}-\d{2}-\d{2})(?:\s+(Ascend|Skully))?\s*-->/.exec(text) ?? [];
+      return { version, ...(date ? { date } : {}), ...(by ? { by: by as Maker } : {}), changes: briefNotes(text) };
     })
     .filter((u): u is Update => !!u && u.changes.length > 0)
     .sort((a, b) => compareVersions(b.version, a.version));

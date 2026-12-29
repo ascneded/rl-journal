@@ -84,7 +84,7 @@ Your journal is never replaced, not by updates and not by running the installer 
 - Every new season starts **3 ranks below** where you finished.
 - The bar toward your next rank starts empty at the rank you have: with Passionate (60 min) it fills up over the 15 min left to Warrior (75 min). Every rank up starts a new bar. Toward Possessed, Ascended and Kami! only a bar with a % shows, once you're at least half way. Once you're Kami!, a bar shows what you need to stay there.
 - The **Ranks** page shows your rank, what the next rank needs, how to keep yours, every rank and your rank history per season. You get a message when you rank up or drop.
-- **Ranked reward titles**: hold Warrior, Possessed, Ascended or Kami! (or a higher rank) for 7 days in a row in a season and you earn its title for that season, like *SEASON 21 WARRIOR*, each rank in its own colour. A "New item" screen shows your name with your new title; show it on your Profile.
+- **Ranked reward titles**: hold Warrior, Possessed, Ascended or Kami! (or a higher rank) for 7 days in a row in a season and you earn its title for that season, like *SEASON 21 WARRIOR*, each rank in its own colour. Until then a bar shows how close you are, and the title stays hidden. A "New item" screen shows your name with your new title; show it on your Profile.
 
 ### Training routines
 - Save a **routine**: a list of trainings, each with a time, an amount or a stopwatch, e.g. *Freeplay 10 min, 50 shots in a training pack, Kickoffs with a stopwatch* (**Routines** in the sidebar).
