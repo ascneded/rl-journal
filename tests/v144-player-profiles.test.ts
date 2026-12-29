@@ -62,7 +62,7 @@ describe('profiles', () => {
     await me.lb.join('Me');
     const p = await open(me, 'sam');
     expect(p).toEqual({
-      name: 'Sam', level: 7, me: false, joined: today, mvps: 0, shared: true, picture: PICTURE, title: { level: 7, season: 24 },
+      name: 'Sam', level: 7, me: false, joined: today, mvps: 0, weeks: 0, shared: true, picture: PICTURE, title: { level: 7, season: 24 },
       season: currentSeason(seasonCalendar(), today)!.number === 25 ? { hours: 12, games: 3, wins: 2, losses: 1 } : { hours: 2, games: 1, wins: 1, losses: 0 }, all: { hours: 12, games: 3, wins: 2, losses: 1 },
       activities: [{ name: 'Free play', hours: 2 }, { name: 'Aerials', hours: 0 }],
     });

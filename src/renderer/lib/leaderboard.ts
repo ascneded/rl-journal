@@ -79,10 +79,10 @@ export function leaderboardProfile(data: AppData, today: string): LbProfile {
 export type LbSort = 'training' | 'rank' | 'games' | 'trainingDay' | 'gamesDay';
 
 /** 1.50: the MVP days that weren't announced yet, oldest first. */
-export const newMvpWins = (won: LbMvpWin[], seen: string | undefined) => won.filter((w) => !seen || w.date > seen).sort((a, b) => (a.date < b.date ? -1 : 1));
+export const newMvpWins = <W extends LbMvpWin>(won: W[], seen: string | undefined) => won.filter((w) => !seen || w.date > seen).sort((a, b) => (a.date < b.date ? -1 : 1));
 
 /** 1.56: the MVP screen to show next, oldest first, with how many times you had been the MVP by then; null when you've seen them all. */
-export function nextMvpScreen(wins: { won: LbMvpWin[]; total: number } | null, shown: string | undefined): { win: LbMvpWin; total: number } | null {
+export function nextMvpScreen<W extends LbMvpWin>(wins: { won: W[]; total: number } | null, shown: string | undefined): { win: W; total: number } | null {
   const left = wins ? newMvpWins(wins.won, shown) : [];
   return left.length ? { win: left[0], total: wins!.total - left.length + 1 } : null;
 }

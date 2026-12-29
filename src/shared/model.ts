@@ -354,6 +354,9 @@ export interface Settings {
   mvpSeen?: string;
   /** 1.56: the newest day whose MVP screen you closed. Until then it comes back, also after a restart. */
   mvpShown?: string;
+  /** 1.57: the same two for the MVP of the week (its Monday). */
+  weekSeen?: string;
+  weekShown?: string;
   /** 1.33: who the user is playing private matches against now; only for games of that day (`date`). */
   friendSession?: { friendIds: string[]; date: string };
   closeToTray: boolean;

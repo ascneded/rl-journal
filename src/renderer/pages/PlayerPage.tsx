@@ -12,7 +12,7 @@ import { formatLongDate } from '../lib/dates';
 import { fmtNum, fmtPct } from '../lib/format';
 import { RankEmblem } from '../components/RankEmblem';
 import { TitleText } from '../components/PlayerTitle';
-import { MvpCount } from '../components/LeaderboardCells';
+import { MvpCount, WeekCount } from '../components/LeaderboardCells';
 import { FriendStats } from '../components/FriendStats';
 import { EmptyState } from '../components/ui';
 
@@ -61,6 +61,7 @@ export function PlayerProfile({ p }: { p: LbPlayer }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <h1 className="player-name">
             {p.name}
+            <WeekCount n={p.weeks} />
             <MvpCount n={p.mvps} />
           </h1>
           {p.title && (

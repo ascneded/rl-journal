@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { AppData, LiveStatus, LocalPlayer, UpdateStatus } from '../shared/model';
 import { EMPTY_MAPS, type MapsState } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
-import type { LbMvpWin, LbStatus } from '../shared/leaderboard';
+import type { LbMvpWin, LbStatus, LbWeekWin } from '../shared/leaderboard';
 import type { TimerState } from '../shared/timer';
 import { createDefaultData, normalizeData } from './lib/journal';
 import { setTimeFormat, uid } from './lib/format';
@@ -77,6 +77,8 @@ interface State {
   titleQueue: PlayerTitle[];
   /** 1.56: the days you were the MVP, as the leaderboard last said (null: not asked yet). */
   mvpWins: { won: LbMvpWin[]; total: number } | null;
+  /** 1.57: the same for the MVP of the week. */
+  weekWins: { won: LbWeekWin[]; total: number } | null;
   /** The custom app icon (data URL), or null for the built-in one. */
   appIcon: string | null;
   navigate: (v: View, opts?: { replace?: boolean }) => void;
@@ -137,6 +139,7 @@ export const useStore = create<State>((set, get) => ({
   rankUpBigDay: false,
   titleQueue: [],
   mvpWins: null,
+  weekWins: null,
   appIcon: null,
   navigate: (v, opts) =>
     set((s) => ({

@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS games (
   solo INTEGER NOT NULL, -- 1 = no teammate, as far as the journal can tell
   PRIMARY KEY (game, player_id)
 ) WITHOUT ROWID;
+-- 1.57: the MVP of each week (its Monday), decided once like the MVP of the day.
+CREATE TABLE IF NOT EXISTS week_mvps (week TEXT PRIMARY KEY, player_id TEXT NOT NULL, minutes INTEGER NOT NULL, games INTEGER NOT NULL, days INTEGER NOT NULL) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS week_mvps_player ON week_mvps (player_id);
 CREATE INDEX IF NOT EXISTS games_player ON games (player_id);
 CREATE INDEX IF NOT EXISTS mvps_player ON mvps (player_id);
 CREATE INDEX IF NOT EXISTS days_date ON days (date);

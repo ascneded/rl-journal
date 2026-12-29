@@ -31,6 +31,14 @@ export function mvpDeadline(date: string): number {
   return utc - (there - LB_MVP_BY.hour) * 3_600_000;
 }
 
+/** 1.57 (owner's wish): the MVP of the week. Weeks run Monday to Sunday and have the date of their Monday; this is the first one. */
+export const LB_WEEK_FROM = '2026-12-28';
+const DAY_MS = 86_400_000;
+/** The Monday of the week `date` is in. */
+export const lbWeek = (date: string) => new Date(Date.parse(date) - ((new Date(date).getUTCDay() + 6) % 7) * DAY_MS).toISOString().slice(0, 10);
+/** `date` plus `days` days. */
+export const lbAddDays = (date: string, days: number) => new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
+
 export interface LbDay {
   date: string;
   minutes: number;
@@ -109,6 +117,8 @@ export interface LbRow {
   seasonGames: number;
   /** 1.50: how many times they were the MVP of the day. */
   mvps?: number;
+  /** 1.57: how many times they were the MVP of the week. */
+  weeks?: number;
 }
 
 /** 1.50: one player's day on the leaderboard. */
@@ -120,6 +130,7 @@ export interface LbDayRow {
   games: number;
   points: number;
   mvps: number;
+  weeks?: number;
 }
 
 /** The MVP of a day. `final`: everyone has ended that day (or it's past `mvpDeadline()`) and the reward is given; until then `waiting` = who hasn't yet. */
@@ -148,6 +159,25 @@ export interface LbToday {
   total: number;
 }
 
+/** 1.57: one player's week on the leaderboard. */
+export interface LbWeekRow extends LbDayRow {
+  /** Days with training or ranked games. */
+  days: number;
+}
+/** A week you won. `date` = its Monday, `perDay` = your points from Monday to Sunday. */
+export type LbWeekWin = LbMvpWin & { perDay: number[] };
+export interface LbWeek {
+  /** The Monday of the week. */
+  date: string;
+  /** Best week first. */
+  rows: LbWeekRow[];
+  /** The week before's MVP (`date` = its Monday). */
+  last?: Omit<LbMvp, 'waiting'> & { days: number };
+  /** The weeks you were the MVP, newest first (30 at most). */
+  won: LbWeekWin[];
+  total: number;
+}
+
 export type LbTotals = Pick<LbRow, 'hours' | 'games' | 'wins' | 'losses'>;
 
 /** 1.44: a player's profile, as others see it. */
@@ -168,6 +198,8 @@ export interface LbPlayer {
   activities: { name: string; hours: number }[];
   /** 1.50: how many times they were the MVP of the day. */
   mvps?: number;
+  /** 1.57: how many times they were the MVP of the week. */
+  weeks?: number;
 }
 
 export interface LbStatus {

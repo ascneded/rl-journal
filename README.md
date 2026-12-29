@@ -160,6 +160,7 @@ RL Journal NewPath uses Rocket League's official [Stats API](https://www.rocketl
 ### Leaderboard
 - **A shared leaderboard**, if you want to be on it: join with Discord and compare your training and ranked games a day (last 7 days and this season), your totals and your rank with everyone else who joined, this season or all time (since Rocket League season 25). Click a player to open their profile.
 - **MVP of the day:** the Today section shows who has the best day so far. Every minute of timed training is 1 point and every ranked game 7. It's decided once everyone on the leaderboard has ended their day (with **End day**, or at the time their days end by themselves), so nobody loses it while still training. If somebody forgets to, it's decided at 8:00 the next morning (Israel time) at the latest. The best player gets the reward and a crown on the leaderboard.
+- **MVP of the week:** the This week section adds up the same points from Monday to Sunday. The strongest week gets its own reward and a red diamond on the leaderboard, on Monday at 8:00 (Israel time) at the latest.
 - Nothing is sent until you join, and **Leave and delete my scores** removes everything again.
 
 ### Your data

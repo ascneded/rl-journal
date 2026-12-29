@@ -72,6 +72,7 @@ const api = {
   leaderboardShare: (on: boolean) => ipcRenderer.invoke('leaderboard:share', on),
   leaderboardUpdate: (summary: unknown) => ipcRenderer.invoke('leaderboard:update', summary),
   leaderboardBoard: (scope: 'season' | 'all') => ipcRenderer.invoke('leaderboard:board', scope),
+  leaderboardWeek: (date: string) => ipcRenderer.invoke('leaderboard:week', date),
   leaderboardToday: (date: string) => ipcRenderer.invoke('leaderboard:today', date),
   leaderboardSignOut: () => ipcRenderer.invoke('leaderboard:sign-out'),
   leaderboardLeave: () => ipcRenderer.invoke('leaderboard:leave'),

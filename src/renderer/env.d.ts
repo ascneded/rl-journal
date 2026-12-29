@@ -2,7 +2,7 @@ import type { LiveMatchResult, LiveStatus, LocalPlayer, MainSettings, RlSeasonIn
 import type { LegacyLoaderSettings, MapJob, MapLoadSource, MapsState, PickerKey } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
 import type { PadAction, PadExtraInfo, PadStyle, XboxInfo } from '../shared/pad';
-import type { LbBoard, LbFound, LbGame, LbPlayer, LbSharedGame, LbStatus, LbSummary, LbToday } from '../shared/leaderboard';
+import type { LbBoard, LbFound, LbGame, LbPlayer, LbSharedGame, LbStatus, LbSummary, LbToday, LbWeek } from '../shared/leaderboard';
 import type { GameOutcome, GamesCheck, GamesLookup } from '../shared/games';
 import type { TimerAction, TimerCompletion, TimerStart, TimerState } from '../shared/timer';
 
@@ -97,6 +97,7 @@ declare global {
       leaderboardShare(on: boolean): Promise<LbStatus | null>;
       leaderboardUpdate(summary: LbSummary): Promise<void>;
       leaderboardBoard(scope: 'season' | 'all'): Promise<LbBoard>;
+      leaderboardWeek(date: string): Promise<LbWeek | { error: string }>;
       leaderboardToday(date: string): Promise<LbToday | { error: string }>;
       leaderboardSignOut(): Promise<LbStatus | null>;
       leaderboardLeave(): Promise<LbStatus | null>;

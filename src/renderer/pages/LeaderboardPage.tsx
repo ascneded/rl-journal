@@ -9,6 +9,7 @@ import { sortBoard, type LbSort } from '../lib/leaderboard';
 import { formatLongDate, relativeTime, todayISO } from '../lib/dates';
 import { fmtMinutes, fmtNum } from '../lib/format';
 import { DayBoard } from '../components/DayBoard';
+import { WeekBoard } from '../components/WeekBoard';
 import { PlayerCell, RankCell } from '../components/LeaderboardCells';
 import { confirmDialog, EmptyState } from '../components/ui';
 
@@ -19,7 +20,7 @@ const SORTS: [LbSort, string][] = [
   ['games', 'Total games'],
   ['rank', 'Rank'],
 ];
-type Section = 'day' | 'season' | 'all';
+type Section = 'day' | 'week' | 'season' | 'all';
 
 export function LeaderboardPage() {
   const status = useStore((s) => s.leaderboard);
@@ -52,7 +53,7 @@ function Join() {
     <div className="card lb-join">
       <h2>Join the leaderboard</h2>
       <p>
-        Everyone on it sees your name, your rank, your training hours, your ranked games, your averages a day, and how much you trained and played today. They can also open your profile, with your wins and losses, your picture, your title
+        Everyone on it sees your name, your rank, your training hours, your ranked games, your averages a day, and how much you trained and played today and this week. They can also open your profile, with your wins and losses, your picture, your title
         and the activities you trained most, and add you as a friend. You can hide your profile after joining.
       </p>
       <p className="muted small">
@@ -110,7 +111,7 @@ function Joined() {
   const refresh = useCallback(() => setTurn((n) => n + 1), []);
   // Again when your own scores arrive, so you see them right away.
   useEffect(() => {
-    if (section === 'day') return;
+    if (section === 'day' || section === 'week') return;
     let old = false;
     setLoading(true);
     void window.rlj.leaderboardBoard(section).then((b) => {
@@ -140,6 +141,7 @@ function Joined() {
   const sections: [Section, string][] = [
     ['season', now ? `Season ${now.number}` : 'This season'],
     ['day', 'Today'],
+    ['week', 'This week'],
     ['all', 'All time'],
   ];
   const leave = async () => {
@@ -184,7 +186,7 @@ function Joined() {
             </button>
           ))}
         </div>
-        {section !== 'day' && (
+        {section !== 'day' && section !== 'week' && (
           <div className="chips lb-sorts">
             <span className="muted small">Sort by</span>
             {SORTS.map(([id, label]) => (
@@ -201,6 +203,8 @@ function Joined() {
 
       {section === 'day' ? (
         <DayBoard turn={turn} onOpen={open} />
+      ) : section === 'week' ? (
+        <WeekBoard turn={turn} onOpen={open} />
       ) : (
         <>
           {error && error !== status.error && <div className="card small lb-error">{error}</div>}

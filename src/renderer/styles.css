@@ -5748,6 +5748,56 @@ button.place-chip:hover {
 .mvp-pop-points { margin-top: 8px; font-size: 18px; font-weight: 700; color: #ffcf4a; }
 .mvp-pop-total { margin: 10px 0 22px; color: #b6bec7; }
 
+/* 1.57: the MVP of the week: a diamond, in its own two colours. */
+:root { --wk: #ff5f7e; --wk2: #ffb05c; }
+.week-emblem { flex: none; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--wk) 55%, transparent)); }
+.mvp-count.week { background: color-mix(in srgb, var(--wk) 18%, transparent); color: var(--wk); }
+.lb-table .wk-most { color: var(--wk); font-weight: 700; }
+.mvp-card.week.empty > svg { opacity: 0.35; filter: grayscale(1); }
+.mvp-card.week.won { border-color: color-mix(in srgb, var(--wk) 45%, transparent); background-image: linear-gradient(120deg, color-mix(in srgb, var(--wk) 20%, transparent), color-mix(in srgb, var(--wk2) 8%, transparent) 55%, transparent 80%); }
+.mvp-card.week.won .mvp-kicker { color: var(--wk); }
+.week-pop {
+  position: relative;
+  width: min(600px, 100%);
+  max-height: calc(100vh - 60px);
+  overflow: hidden auto;
+  padding: 24px 40px 30px;
+  border: 2px solid transparent;
+  border-radius: 28px;
+  text-align: center;
+  color: #fff;
+  background:
+    radial-gradient(circle at 50% 118px, color-mix(in srgb, var(--wk) 42%, transparent), transparent 250px) padding-box,
+    linear-gradient(180deg, #24121a, #0e0c14) padding-box,
+    linear-gradient(160deg, var(--wk), var(--wk2) 45%, transparent 75%, var(--wk)) border-box;
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.7), 0 0 70px color-mix(in srgb, var(--wk) 28%, transparent);
+  animation: rankup-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.week-pop .week-emblem { display: block; margin: 0 auto; }
+.week-pop-kicker { margin-top: 6px; font-size: 15px; font-weight: 600; color: var(--wk2); }
+.week-pop-head {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: transparent;
+  background: linear-gradient(90deg, var(--wk), #fff 50%, var(--wk2));
+  background-clip: text;
+}
+.week-pop-span { margin: 6px 0 12px; font-size: 14px; color: #b6bec7; }
+.week-pop .mvp-stats { justify-content: center; margin-top: 6px; font-size: 15px; }
+.week-days { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin: 18px 0 12px; }
+.week-day { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 46px; font-size: 12px; color: #9ba4b4; }
+.week-day i { width: 26px; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, var(--wk), color-mix(in srgb, var(--wk) 35%, transparent)); }
+.week-day.best i { background: linear-gradient(180deg, #fff, var(--wk2)); }
+.week-day.best { color: #fff; font-weight: 700; }
+.week-day-n { font-variant-numeric: tabular-nums; }
+.week-pop-points { font-size: 17px; color: var(--wk2); }
+.week-pop-points b { font-family: var(--font-display); font-size: 30px; }
+.week-pop .rankup-btn:focus-visible { outline-color: var(--wk2); }
+@media (prefers-reduced-motion: reduce) { .week-pop { animation: none; } }
+
 /* ---- Updates page (1.51) ---- */
 .upd-about {
   margin: 0 0 14px;
