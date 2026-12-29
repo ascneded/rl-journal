@@ -47,11 +47,16 @@ export interface LbDay {
   losses: number;
 }
 
+/** A ranked reward title: the rank it's for and the Rocket League season. */
+export type LbTitle = { level: number; season: number };
+
 /** 1.44: what other players see when they open your profile (only while you share it). */
 export interface LbProfile {
   picture?: string;
   /** The ranked reward title you show. */
   title?: { level: number; season: number };
+  /** 1.60: the title you chose to show on the leaderboard itself (missing: none). */
+  boardTitle?: LbTitle;
   /** Most trained activities, all time. */
   activities: { name: string; minutes: number }[];
   /** Your Rocket League account ids. They only leave the PC as hashes (src/main/leaderboard.ts). */
@@ -119,6 +124,8 @@ export interface LbRow {
   mvps?: number;
   /** 1.57: how many times they were the MVP of the week. */
   weeks?: number;
+  /** 1.60: the ranked reward title they chose to show here (only while they share their profile). */
+  title?: LbTitle;
 }
 
 /** 1.50: one player's day on the leaderboard. */
@@ -131,6 +138,7 @@ export interface LbDayRow {
   points: number;
   mvps: number;
   weeks?: number;
+  title?: LbTitle;
 }
 
 /** The MVP of a day. `final`: everyone has ended that day (or it's past `mvpDeadline()`) and the reward is given; until then `waiting` = who hasn't yet. */

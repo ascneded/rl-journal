@@ -1,6 +1,6 @@
 // 1.43 (owner's wish): the shared leaderboard. Joining is a choice; until then nothing is sent or shown.
 import { useCallback, useEffect, useState } from 'react';
-import { Eye, EyeOff, Lock, LogOut, RefreshCw, Trash2, Trophy } from 'lucide-react';
+import { Award, Eye, EyeOff, Lock, LogOut, RefreshCw, Trash2, Trophy } from 'lucide-react';
 import { useStore } from '../store';
 import { currentSeason, seasonCalendar } from '../../shared/rlSeasons';
 import { PROFILE_NAME_MAX } from '../../shared/model';
@@ -10,7 +10,7 @@ import { formatLongDate, relativeTime, todayISO } from '../lib/dates';
 import { fmtMinutes, fmtNum } from '../lib/format';
 import { DayBoard } from '../components/DayBoard';
 import { WeekBoard } from '../components/WeekBoard';
-import { PlayerCell, RankCell } from '../components/LeaderboardCells';
+import { PlayerCell, RankCell, useMyTitles } from '../components/LeaderboardCells';
 import { confirmDialog, EmptyState } from '../components/ui';
 
 const SORTS: [LbSort, string][] = [
@@ -53,7 +53,7 @@ function Join() {
     <div className="card lb-join">
       <h2>Join the leaderboard</h2>
       <p>
-        Everyone on it sees your name, your rank, your training hours, your ranked games, your averages a day, and how much you trained and played today and this week. They can also open your profile, with your wins and losses, your picture, your title
+        Everyone on it sees your name, your rank, your training hours, your ranked games, your averages a day, a ranked title if you choose to show one, and how much you trained and played today and this week. They can also open your profile, with your wins and losses, your picture, your title
         and the activities you trained most, and add you as a friend. You can hide your profile after joining.
       </p>
       <p className="muted small">
@@ -217,6 +217,8 @@ function Joined() {
         </>
       )}
 
+      {status.share && <TitlePicker />}
+
       <div className="lb-foot">
         <span className="muted small">
           {status.waiting ? 'Your newest scores are waiting to be sent.' : status.lastSent ? `Your scores were sent ${relativeTime(status.lastSent)}.` : 'Your scores are on their way.'}
@@ -236,6 +238,31 @@ function Joined() {
         </span>
       </div>
     </>
+  );
+}
+
+/** 1.60 (owner's wish): choose whether a title shows under your name here, and which. Off until you pick one; apart from the one on your Profile. */
+export function TitlePicker() {
+  const mutate = useStore((s) => s.mutate);
+  const { titles, shown } = useMyTitles();
+  if (!titles.length) return null;
+  const pick = (id: string) =>
+    mutate((d) => {
+      if (id) d.settings.boardTitle = id;
+      else delete d.settings.boardTitle;
+    });
+  return (
+    <label className="lb-pick small">
+      <Award size={14} /> Title on the leaderboard
+      <select className="input small" value={shown?.id ?? ''} onChange={(e) => pick(e.target.value)}>
+        <option value="">Don't show a title</option>
+        {titles.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.text}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

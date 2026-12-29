@@ -231,6 +231,7 @@ export function normalizeData(raw: any): AppData {
   // The friend's app (same data folder) has its own switch for the pause while out of the game.
   if ((raw.settings as any)?.timerAutoPause === false) data.settings.timerPauseAway = false;
   delete (data.settings as any).timerAutoPause;
+  if (typeof data.settings.boardTitle !== 'string' || !data.settings.boardTitle) delete data.settings.boardTitle;
   data.settings.timerRestart = data.settings.timerRestart === true;
   if (data.settings.timerPauseAway !== false) data.settings.timerPauseAway = true;
   normalizeMapSettings(data.settings);

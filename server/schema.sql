@@ -58,6 +58,8 @@ CREATE INDEX IF NOT EXISTS days_date ON days (date);
 UPDATE players SET (minutes, games, wins, losses) =
   (SELECT COALESCE(SUM(d.minutes), 0), COALESCE(SUM(d.games), 0), COALESCE(SUM(d.wins), 0), COALESCE(SUM(d.losses), 0)
    FROM days d WHERE d.player_id = players.id AND d.date >= '2026-12-09');
+-- 1.60: the title a player chose to show on the leaderboard itself (no row: none).
+CREATE TABLE IF NOT EXISTS board_titles (player_id TEXT PRIMARY KEY, title TEXT NOT NULL) WITHOUT ROWID;
 -- Only hashes of the sign-in keys are kept.
 CREATE TABLE IF NOT EXISTS sessions (key_hash TEXT PRIMARY KEY, discord_id TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS logins (code_hash TEXT PRIMARY KEY, discord_id TEXT NOT NULL, challenge TEXT NOT NULL, expires INTEGER NOT NULL);

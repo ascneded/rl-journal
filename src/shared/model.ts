@@ -357,6 +357,8 @@ export interface Settings {
   /** 1.57: the same two for the MVP of the week (its Monday). */
   weekSeen?: string;
   weekShown?: string;
+  /** 1.60: the title shown under your name on the leaderboard (its id). Missing: none, apart from the one on the Profile. */
+  boardTitle?: string;
   /** 1.33: who the user is playing private matches against now; only for games of that day (`date`). */
   friendSession?: { friendIds: string[]; date: string };
   closeToTray: boolean;

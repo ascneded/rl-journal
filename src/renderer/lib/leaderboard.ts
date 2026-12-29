@@ -64,11 +64,14 @@ export function openDay(settings: Settings, date: string): NonNullable<LbSummary
 
 /** 1.44: what others see on your profile. Sent only while you share it. */
 export function leaderboardProfile(data: AppData, today: string): LbProfile {
-  const title = shownTitle(titleState(data, today).titles, data.profile?.title);
+  const { titles } = titleState(data, today);
+  const title = shownTitle(titles, data.profile?.title);
+  const board = shownTitle(titles, data.settings.boardTitle);
   const picture = data.profile?.picture;
   return {
     ...(picture ? { picture } : {}),
     ...(title ? { title: { level: title.level, season: title.season } } : {}),
+    ...(board ? { boardTitle: { level: board.level, season: board.season } } : {}),
     accounts: data.accounts.filter((a) => a.liveGame).flatMap((a) => a.primaryIds.filter(realId)),
     activities: trainingHours(data)
       .rows.slice(0, LB_ACTIVITIES)

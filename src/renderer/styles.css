@@ -5790,6 +5790,11 @@ button.place-chip:hover {
 .lb-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lb-table tr.me td { background: color-mix(in srgb, var(--blue) 14%, transparent); }
 .lb-name { font-weight: 600; overflow-wrap: anywhere; }
+/* 1.60: the title a player shows, under their name. */
+.lb-title { margin-top: 3px; line-height: 1; }
+.lb-title .ptitle { font-size: 11.5px; }
+.lb-pick { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-weight: 600; }
+.lb-pick select { width: auto; }
 .lb-rank { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
 .lb-place { width: 44px; font-weight: 700; color: var(--muted); }
 .lb-place.p1 { color: #ffcf4a; }
