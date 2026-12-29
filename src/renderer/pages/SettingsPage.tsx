@@ -641,7 +641,7 @@ export function RankStyleSetting() {
           <div>
             <div style={{ fontWeight: 500 }}>Rank names and logos</div>
             <div className="muted small">
-              {style === 'rl' ? 'Wood, Bronze, Silver … up to Supersonic Legend.' : "The journal's own ranks, from Not Invested up to Kami!."} What each rank needs stays the same.
+              {style === 'rl' ? 'Bronze, Silver, Gold … up to Supersonic Legend.' : "The journal's own ranks, from Not Invested up to Kami!."} What each rank needs stays the same.
             </div>
           </div>
           <div style={{ flex: 'none' }}>

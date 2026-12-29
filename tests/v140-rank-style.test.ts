@@ -17,7 +17,7 @@ vi.hoisted(() => {
   (globalThis as any).window ??= { addEventListener: () => undefined };
 });
 
-const RL = ['Wood', 'Wood', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Champion', 'Grand Champion', 'Supersonic Legend'];
+const RL = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Champion', 'Grand Champion I', 'Grand Champion II', 'Grand Champion III', 'Supersonic Legend'];
 
 /** Put a journal in the store, like the app does (the look of the ranks follows it). */
 function use(name: string | undefined, style?: 'journal' | 'rl') {

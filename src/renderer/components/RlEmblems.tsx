@@ -1,9 +1,11 @@
-// 1.40 (owner's wish): emblems for the Rocket League style of the ranks (Wood, Bronze … Supersonic Legend).
+// 1.40 (owner's wish): emblems for the Rocket League style of the ranks (Bronze, Silver … Supersonic Legend).
 // 1.41 (owner's wish): closer to the game's: glowing chrome outlines, one simple shape per rank (ring, hexagon, cut
 // triangle, star, gem), then a rhombus crest (Champion) and winged crests (Grand Champion, Supersonic Legend). Drawn by
-// us in that style, not the game's own picture files. Wood is ours: a frame of nailed planks.
+// us in that style, not the game's own picture files.
 // 1.42 (owner's wish): in the style of the game's III ranks (plates on the frame, three bars inside, full wings); Supersonic
 // Legend has only one version.
+// 1.61 (owner's wish): no Wood any more, and Grand Champion I, II and III. Redrawn and glossy versions of the others were
+// tried and turned down: the owner likes these.
 import type { ReactNode } from 'react';
 
 
@@ -81,49 +83,64 @@ const TRIANGLE_BARS =
 const STAR_BARS = 'M32 13.6 L35.4 52 H28.6 Z M24 22 L28.4 26 L23.4 58 L12 58 Z M40 22 L35.6 26 L40.6 58 L52 58 Z';
 const GEM_BARS = 'M12 36 L27.4 16.2 L32 19.4 L17 40 Z M20.4 46 L39.4 18.6 L44 22 L25.4 50 Z M29 56 L47.6 28 L52.6 30 L34.6 57 Z';
 
-/** The left wings: Champion's in one piece, Grand Champion's in separate feathers. */
+/** Champion's left wing. */
 const CHAMPION_WING = 'M1.6 10.4 C9 15.8 17 18.2 27 18.2 V56 H21.4 L18.8 48.4 L10.8 43 L8 32.6 L2.2 26.8 Z';
-const GC_FEATHERS = [
-  'M1.4 8.6 C8 14 14 16.4 21.4 17.4 L18.6 22 C12 21 6 18.8 2 15.4 Z',
-  'M1.8 19.4 C7 22.8 12 24.2 17.4 24.6 L14.8 29 C10 28.4 6 27 2.8 25 Z',
-  'M4.4 29.6 L13.8 31 L14.4 35.4 L8.4 34.8 Z',
-  'M8.6 38.2 L15.2 37.6 L18.4 42 L12.6 43 Z',
-  'M15.6 46.6 L21.2 44 L25.2 49.6 L16.8 52.4 Z',
-  'M21.8 8.4 L27 12.8 L23.4 17 L19 14.4 Z',
-];
 const SSL_WING = 'M1 9 C7 14.6 13 17.4 21 18.6 L14.8 29.6 L16.4 37 L10.8 35 L8.4 26.4 L1.6 21.6 Z';
 const SSL_FIN = 'M9.4 38.4 L13.6 38.2 L15.8 42.4 L8 46.4 Z M16.6 38.6 L20.8 39.8 L23.2 44 L18.8 43.8 Z';
 
-/** Wood, Bronze, Silver, Gold, Platinum, Diamond, Champion, Grand Champion, Supersonic Legend. */
-const RL_ART: Art[] = [
-  // Wood: four planks and a cross plank, held by nails.
-  (id) => (
+/** Grand Champion, left side: I and II have a solid red wing with a white blade under it, III separate feathers; II and
+ *  III also have a shard above and below. */
+const GC_WING = 'M1 12 L9 17.2 L19.6 20.6 L13.4 29.6 L5.8 27.4 L3.2 20.6 Z';
+const GC_BLADE = 'M7.4 29.4 L12.4 31.2 L18.4 41 L16 43.4 L10.6 38.8 Z';
+const GC_SHARDS = 'M22.4 11.4 L25.8 17 L22.8 20.4 L20.8 18.6 L18 18.4 Z M16.6 48.8 L18.4 45 L21.8 43.8 L25.8 48.8 Z';
+const GC_FEATHERS =
+  'M1.4 11.4 L12 18.2 L20.4 21.6 L18 24.8 L2.2 18.8 Z M1.6 23.2 L17 26.2 L14.8 29.4 L2.8 28.2 Z M6.6 32 L12.6 31.4 L14 34.4 L8 35.8 Z M10.8 39.4 L15.2 36.8 L18 40.8 L13.6 43.6 Z';
+
+/** Grand Champion I, II and III: a white band with a tall red rhombus, a cut ruby and a spark. */
+function grandChampion(n: 1 | 2 | 3): Art {
+  return (id) => (
     <>
       <defs>
-        {metal(`${id}m`, [[0, '#d9a469'], [0.5, '#9a6433'], [1, '#6e4320']])}
-        {glow(`${id}g`, '#7a4a20')}
+        {metal(`${id}m`, [[0.13, '#ffd3cf'], [0.33, '#ff5b5b'], [0.42, '#ff8d8a']])}
+        {metal(`${id}n`, [[0.13, '#ffffff'], [0.42, '#ffd9d6'], [0.71, '#ff9d99']])}
+        {metal(`${id}r`, [[0.09, '#ff8f8b'], [0.38, '#ffc9c5'], [0.62, '#ffb3af'], [0.91, '#ff9b97']])}
+        {metal(`${id}h`, [[0, '#ffffff'], [0.5, '#ffffff'], [0.51, '#ffbdb9'], [0.68, '#ff9f9b']])}
+        {glow(`${id}g`, '#ff2f3c')}
       </defs>
-      <g filter={`url(#${id}g)`} fill={`url(#${id}m)`} stroke="#3d220d" strokeWidth="0.9" strokeLinejoin="round">
-        <path d="M12 34 L28.4 12.6 L33.4 16.2 L16.4 39 Z" />
-        <path d="M18.4 49 L42.4 15 L47.4 18.6 L24.4 51 Z" />
-        <path d="M32 50 L48.4 27.6 L53 31.4 L38.4 52 Z" />
-        <path d="M10.5 9 H17.5 V55 H10.5 Z" />
-        <path d="M46.5 9 H53.5 V55 H46.5 Z" />
-        <path d="M7.5 11.5 L56.5 10.5 V18 L7.5 18.6 Z" />
-        <path d="M7.5 45.6 L56.5 46 V53.4 L7.5 52.8 Z" />
-      </g>
-      <path d="M12.8 20 V44 M15.4 21 V40 M48.8 21 V43 M51.2 20 V38 M20 13.4 H44 M24 16 H40 M20 48.4 H45 M22 50.6 H38 M23.4 45 L43 18.4" fill="none" stroke="#3d220d" strokeOpacity="0.5" strokeWidth="0.7" strokeLinecap="round" />
-      <path d="M8.4 12.3 L55.6 11.4 M8.4 46.5 L55.6 46.9" fill="none" stroke="#f3cd9b" strokeOpacity="0.7" strokeWidth="0.7" />
-      <path d="M5.8 8.6 H20 L17 14.6 L12.6 20.6 L5.8 22 Z M58.2 8.6 H44 L47 14.6 L51.4 20.6 L58.2 22 Z M5.8 55.4 H20 L17 49.4 L12.6 43.4 L5.8 42 Z M58.2 55.4 H44 L47 49.4 L51.4 43.4 L58.2 42 Z" fill="#8c949e" stroke="#2c2f35" strokeWidth="0.8" strokeLinejoin="round" />
-      <path d="M6.8 9.6 H18.2 M45.8 9.6 H57.2" stroke="#dfe4ea" strokeOpacity="0.8" strokeWidth="0.7" />
-      <g fill="#eef1f4" stroke="#2c2f35" strokeWidth="0.5">
-        <circle cx="11" cy="14" r="1.4" />
-        <circle cx="53" cy="14" r="1.4" />
-        <circle cx="11" cy="50" r="1.4" />
-        <circle cx="53" cy="50" r="1.4" />
+      {/* A little smaller, so the glow isn't cut off at the wing tips. */}
+      <g transform="translate(1.3 1.3) scale(0.96)">
+        <g filter={`url(#${id}g)`} strokeLinejoin="round">
+          <g id={`${id}w`}>
+            {n === 3 ? (
+              <path d={GC_FEATHERS} fill={`url(#${id}n)`} stroke="#fff" strokeWidth="0.4" />
+            ) : (
+              <>
+                <path d={GC_WING} fill={`url(#${id}m)`} stroke="#ffe3e1" strokeWidth="0.6" />
+                <path d={GC_BLADE} fill="#fff4f3" />
+              </>
+            )}
+            {n > 1 && <path d={GC_SHARDS} fill={n === 2 ? '#fff1f0' : '#ffb7b3'} />}
+          </g>
+          <use href={`#${id}w`} transform="matrix(-1 0 0 1 64 0)" />
+          <path d="M32 8.6 L47.4 32 L32 55.4 L16.6 32 Z M20.6 22.4 H43.4 L50.2 32 L43.4 41.6 H20.6 L13.8 32 Z" fill="#4a0d18" stroke="#4a0d18" strokeWidth="2" />
+          <path d="M32 8.6 L47.4 32 L32 55.4 L16.6 32 Z" fill={`url(#${id}r)`} />
+          <path d="M20.6 22.4 H43.4 L50.2 32 L43.4 41.6 H20.6 L13.8 32 Z" fill={`url(#${id}h)`} />
+          <path d="M32 8.6 L47.4 32 L32 55.4 L16.6 32 Z" fill={`url(#${id}r)`} opacity="0.3" />
+          <path d="M32 11.6 L45.4 32 L32 52.4 L18.6 32 Z" fill="none" stroke="#ff8f8b" strokeWidth="0.7" />
+          <path d="M32 16 L42.6 32 L32 48 L21.4 32 Z" fill="#3a0a16" />
+        </g>
+        <path d="M32 19.4 L40.2 32 L32 44.6 L23.8 32 Z" fill="#f0123c" />
+        <path d="M32 19.4 L23.8 32 H32 Z" fill="#ff8f90" />
+        <path d="M32 19.4 L40.2 32 H32 Z" fill="#ff5c66" />
+        <path d="M32 44.6 L40.2 32 H32 Z" fill="#cf0032" />
+        <path className="rk-pulse" d="M32 24.4 L33.2 30.8 L38 32 L33.2 33.2 L32 39.6 L30.8 33.2 L26 32 L30.8 30.8 Z" fill="#fff" opacity="0.85" />
       </g>
     </>
-  ),
+  );
+}
+
+/** Bronze, Silver, Gold, Platinum, Diamond, Champion, Grand Champion I, II, III, Supersonic Legend. */
+const RL_ART: Art[] = [
   outline(RING, RING_PLATES, '#ffcf9a', [[0, '#ffe0c2'], [0.35, '#c67a35'], [0.52, '#5e2f0a'], [0.66, '#a85c1c'], [1, '#f0a24e']], '#ff8a1e', FAN),
   outline(HEXAGON, HEXAGON_PLATES, '#ffffff', [[0, '#ffffff'], [0.4, '#a9adb3'], [0.55, '#4d5157'], [0.7, '#9da1a7'], [1, '#f1f3f5']], '#c9d3de', HEXAGON_BARS),
   outline(TRIANGLE, TRIANGLE_PLATES, '#fff08a', [[0, '#fffbe0'], [0.3, '#ffd92e'], [0.55, '#8a6200'], [0.75, '#d9a514'], [1, '#ffd93b']], '#ffb400', TRIANGLE_BARS),
@@ -150,32 +167,9 @@ const RL_ART: Art[] = [
       </g>
     </>
   ),
-  // Grand Champion: wings of separate red feathers, a white band and a cut ruby.
-  (id) => (
-    <>
-      <defs>
-        {metal(`${id}m`, [[0.1, '#ffb3b0'], [0.35, '#ff4a4f'], [0.6, '#ff9a98'], [0.75, '#ffffff']])}
-        {glow(`${id}g`, '#ff2a3a')}
-      </defs>
-      <g filter={`url(#${id}g)`}>
-        <g id={`${id}w`}>
-          {GC_FEATHERS.map((d, i) => (
-            <path key={i} d={d} fill={`url(#${id}m)`} stroke="#ffe3e1" strokeWidth="0.9" strokeLinejoin="round" />
-          ))}
-        </g>
-        <use href={`#${id}w`} transform="matrix(-1 0 0 1 64 0)" />
-        <path d="M24 21.4 H40 L47.4 32 L40 42.6 H24 L16.6 32 Z" fill="#fff" stroke="#ffb0ae" strokeWidth="0.6" />
-        <path d="M16.6 32 H47.4 L40 42.6 H24 Z" fill="#ff8e8c" opacity="0.45" />
-        <path d="M32 9.5 L46 32 L32 54.5 L18 32 Z" fill="#ff8f8d" stroke="#ffffff" strokeWidth="1.2" strokeLinejoin="round" />
-        <path d="M32 15 L42.6 32 L32 49 L21.4 32 Z" fill="#4a0f1c" />
-      </g>
-      <path d="M32 18.6 L40.4 32 L32 45.4 L23.6 32 Z" fill="#f0123c" />
-      <path d="M32 18.6 L23.6 32 H32 Z" fill="#ff8c92" />
-      <path d="M32 18.6 L40.4 32 H32 Z" fill="#ff5361" />
-      <path d="M32 45.4 L40.4 32 H32 Z" fill="#c4002c" />
-      <path className="rk-pulse" d="M32 25 L33.4 30.6 L38 32 L33.4 33.4 L32 39 L30.6 33.4 L26 32 L30.6 30.6 Z" fill="#fff" opacity="0.8" />
-    </>
-  ),
+  grandChampion(1),
+  grandChampion(2),
+  grandChampion(3),
   // Supersonic Legend: silver wings and fins, a pointed crest and a glowing magenta stone.
   (id) => (
     <>
@@ -212,7 +206,7 @@ const RL_ART: Art[] = [
   ),
 ];
 
-/** The drawing for a level (1 … 10; the first two are both Wood). */
+/** The drawing for a level (1 … 10). */
 export function rlArt(level: number, id: string) {
-  return RL_ART[Math.max(0, level - 2)](id);
+  return RL_ART[level - 1](id);
 }
