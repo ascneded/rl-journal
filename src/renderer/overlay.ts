@@ -3,7 +3,7 @@
 // as "ready" until it's started; a countdown that reached 0 flashes at 0:00 until done is pressed.
 // Below the timer: a prompt (track this Free Play? · a training's map being loaded).
 import type { OverlayPrompt } from '../shared/prompt';
-import { displayMs, elapsedMs, fmtClock, fmtCount, MORE_MINUTES, isCount, isCountUp, isEnded, isReady, isRunning, isWaitingForGame, type TimerState } from '../shared/timer';
+import { canRestart, countedMs, displayMs, elapsedMs, fmtClock, fmtCount, MORE_MINUTES, isCount, isCountUp, isEnded, isReady, isRunning, isWaitingForGame, RESTART_FREE_MS, type TimerState } from '../shared/timer';
 
 const $ = (id: string) => document.getElementById(id)!;
 const PAUSE = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
@@ -27,6 +27,8 @@ function face(id: string, html: string, title: string) {
 let timer: TimerState | null = null;
 /** The app says the routine item of this timer can be skipped. */
 let skippable = false;
+/** The Restart button is turned on in Settings. */
+let restartOn = false;
 
 function render() {
   const pill = $('pill');
@@ -38,6 +40,8 @@ function render() {
   const count = isCount(timer);
   const ended = isEnded(timer);
   $('skip').classList.toggle('hidden', !skippable || ended);
+  // Restart: only in the first minute, so a press by accident never throws away a real training.
+  $('restart').classList.toggle('hidden', !restartOn || !canRestart(timer) || countedMs(timer) >= RESTART_FREE_MS);
   const ready = isReady(timer);
   pill.classList.toggle('count', count);
   pill.classList.toggle('ended', ended);
@@ -150,9 +154,14 @@ function onPress(id: string, act: () => void) {
 onPress('toggle', () => void window.rlj.overlayPress('toggle'));
 onPress('done', () => void window.rlj.overlayPress('finish'));
 onPress('close', () => void window.rlj.overlayClose(true));
+onPress('restart', () => void window.rlj.overlayPress('restart'));
 onPress('skip', () => void window.rlj.overlayPress('skip'));
 window.rlj.onOverlaySkippable((on) => {
   skippable = !!on;
+  render();
+});
+window.rlj.onOverlayRestart((on) => {
+  restartOn = !!on;
   render();
 });
 onPress('p-yes', () => void window.rlj.pressOverlayPrompt(true));

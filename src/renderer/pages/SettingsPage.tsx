@@ -965,6 +965,12 @@ export function SettingsPage() {
                 on={settings.timerPauseAway && awaySupported !== false}
                 onChange={(v) => set('timerPauseAway', v)}
               />
+              <Toggle
+                title="Restart button"
+                desc="For a timer that started too early: a round arrow puts it back to the start, and it waits until you press Start. Nothing is logged. It's in routines and the timer popup, and on the overlay during the first minute."
+                on={settings.timerRestart}
+                onChange={(v) => set('timerRestart', v)}
+              />
               <Toggle title="Play a sound when a timer ends" on={settings.timerSound} onChange={(v) => set('timerSound', v)} />
             </div>
             <div className="section-title">

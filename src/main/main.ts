@@ -889,6 +889,7 @@ function registerIpc() {
     syncHotkey();
     awayOn = s.timerPauseAway !== false;
     syncAwayWatch();
+    overlay.setRestart(s.timerRestart === true);
     overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center', s.overlayScale ?? 100);
     configureMaps(s.maps);
     const dir = typeof s.statsApiDir === 'string' ? s.statsApiDir : '';

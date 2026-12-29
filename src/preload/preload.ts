@@ -79,6 +79,7 @@ const api = {
   onLeaderboardStatus: on('leaderboard:status'),
   onOverlayFlash: on('overlay:flash'),
   onOverlaySkippable: on('overlay:skippable'),
+  onOverlayRestart: on('overlay:restart'),
   setOverlaySkippable: (on: boolean) => ipcRenderer.send('overlay:set-skippable', on),
   onRoutineSkip: on('routine:skip'),
   onRoutineMore: on('routine:more'),

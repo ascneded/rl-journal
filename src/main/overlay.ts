@@ -69,6 +69,7 @@ export class OverlayManager {
   private reopenSoon: NodeJS.Timeout | null = null;
   private prompt: OverlayPrompt | null = null;
   private skippable = false;
+  private restart = false;
   private shape = '';
   /** Since when the game is in front and not in full screen (0 = it isn't). */
   private settledAt = 0;
@@ -119,6 +120,13 @@ export class OverlayManager {
     if (this.skippable === on) return;
     this.skippable = on;
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send('overlay:skippable', on);
+  }
+
+  /** 1.58: the Restart button, for who turned it on in Settings. */
+  setRestart(on: boolean) {
+    if (this.restart === on) return;
+    this.restart = on;
+    if (this.win && !this.win.isDestroyed()) this.win.webContents.send('overlay:restart', on);
   }
 
   getPrompt() {
@@ -280,6 +288,7 @@ export class OverlayManager {
       win.webContents.send('overlay:prompt', this.hooks.pickerOpen() ? null : this.prompt);
       win.webContents.send('overlay:hint', this.hooks.hint());
       win.webContents.send('overlay:skippable', this.skippable);
+      win.webContents.send('overlay:restart', this.restart);
       this.sendScale();
     });
     win.on('closed', () => {

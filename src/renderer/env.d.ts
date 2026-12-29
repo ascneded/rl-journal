@@ -104,6 +104,7 @@ declare global {
       onLeaderboardStatus(cb: (s: LbStatus) => void): () => void;
       onOverlayFlash(cb: (action: TimerAction | 'skip') => void): () => void;
       onOverlaySkippable(cb: (on: boolean) => void): () => void;
+      onOverlayRestart(cb: (on: boolean) => void): () => void;
       setOverlaySkippable(on: boolean): void;
       onRoutineSkip(cb: () => void): () => void;
       onRoutineMore(cb: () => void): () => void;

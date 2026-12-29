@@ -72,7 +72,7 @@ export interface TimerCompletion {
   elapsedMs?: number;
 }
 
-export type TimerAction = 'pause' | 'resume' | 'toggle' | 'finish' | 'cancel' | 'add1' | 'add5' | 'add10';
+export type TimerAction = 'pause' | 'resume' | 'toggle' | 'finish' | 'cancel' | 'restart' | 'add1' | 'add5' | 'add10';
 /** Where a timer command came from (written to the log, to tell what works in game). */
 export type TimerSource = 'app' | 'overlay' | 'hotkey' | 'controller' | 'away';
 
@@ -136,6 +136,26 @@ export function resumeTimer(t: TimerState, now = Date.now()): TimerState {
   if (t.startedAt !== null) return t;
   const { ready: _ready, pausedBy: _pausedBy, ...rest } = t;
   return { ...rest, startedAt: now };
+}
+
+/** Time counted since this timer was started (a training that was left halfway starts from where it was). */
+export function countedMs(t: TimerState, now = Date.now()) {
+  return Math.max(0, elapsedMs(t, now) - (t.resume?.elapsedMs ?? 0));
+}
+
+/** Restart asks first (and is gone from the overlay) once this much would be thrown away. */
+export const RESTART_FREE_MS = 60_000;
+
+/** 1.58: is there a clock to put back to its start? Not for one that follows Free Play: its time is what was played. */
+export function canRestart(t: TimerState | null | undefined, now = Date.now()) {
+  return !!t && !isCount(t) && !isEnded(t) && !isReady(t) && t.follows !== 'freeplay' && countedMs(t, now) > 0;
+}
+
+/** Back to where it started, and waiting ("ready") until the user starts it. Nothing is logged. */
+export function restartTimer(t: TimerState, now = Date.now()): TimerState {
+  if (!canRestart(t, now)) return t;
+  const { pausedBy: _pausedBy, ...rest } = t;
+  return { ...rest, startedAt: null, accumulatedMs: t.resume?.elapsedMs ?? 0, ready: true };
 }
 
 /** Minutes to log, without the part that was logged before the timer was resumed. */

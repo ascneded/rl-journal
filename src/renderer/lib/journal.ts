@@ -62,6 +62,7 @@ export const DEFAULT_SETTINGS: Settings = {
   padFinish: [],
   padSkip: [],
   timerPauseAway: true,
+  timerRestart: false,
   timerSound: true,
   freeplayOffer: true,
   trainingMaps: 'load',
@@ -230,6 +231,7 @@ export function normalizeData(raw: any): AppData {
   // The friend's app (same data folder) has its own switch for the pause while out of the game.
   if ((raw.settings as any)?.timerAutoPause === false) data.settings.timerPauseAway = false;
   delete (data.settings as any).timerAutoPause;
+  data.settings.timerRestart = data.settings.timerRestart === true;
   if (data.settings.timerPauseAway !== false) data.settings.timerPauseAway = true;
   normalizeMapSettings(data.settings);
   // 1.13: the overlay size is a %; 1.12's Small … Extra large become the same size in %.

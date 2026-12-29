@@ -19,6 +19,7 @@ import {
   parseAddMinutes,
   pauseTimer,
   remainingMs,
+  restartTimer,
   resumeTimer,
   type TimerAction,
   type TimerCompletion,
@@ -158,6 +159,9 @@ export class TimerService {
         if (minutes > 0 || t.routine) this.events.onComplete({ timer: t, minutes, early: true, elapsedMs: elapsedMs(t, now) });
         return null;
       }
+      case 'restart':
+        this.timer = restartTimer(t, now);
+        break;
       case 'cancel':
         log('timer cancelled', { source });
         this.timer = null;

@@ -389,6 +389,8 @@ export interface Settings {
   padStyle?: 'playstation' | 'xbox' | 'other';
   /** Pause a running timer while Rocket League isn't the window in front; go on when it's back. */
   timerPauseAway: boolean;
+  /** 1.58: the Restart button for timers (off unless the user turns it on). */
+  timerRestart: boolean;
   /** Play a short sound when a timer finishes. */
   timerSound: boolean;
   /** After a minute in Free Play without a timer, offer to track it with a stopwatch. */
@@ -517,6 +519,8 @@ export interface MainSettings {
   overlayHotkey?: string;
   timerSkipHotkey: string;
   timerPauseAway: boolean;
+  /** 1.58: the Restart button for timers (off unless the user turns it on). */
+  timerRestart: boolean;
   /** The install whose Stats API is kept on after game updates ('' = none: auto-logging off or no folder known). */
   statsApiDir?: string;
   /** Auto-logging is on but no install is remembered yet: look for one that was set up before. */

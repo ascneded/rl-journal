@@ -1,6 +1,6 @@
 // Routines started on a day: tick items off, run their timers one after another.
 import { useState } from 'react';
-import { Check, ListChecks, MonitorUp, Pause, PenLine, Play, Plus, Repeat, SkipForward, Timer, Trash2, Watch } from 'lucide-react';
+import { Check, ListChecks, MonitorUp, Pause, PenLine, Play, Plus, Repeat, RotateCcw, SkipForward, Timer, Trash2, Watch } from 'lucide-react';
 import { useStore } from '../store';
 import {
   activityById,
@@ -26,7 +26,7 @@ import { fmtMinutes } from '../lib/format';
 import { afterRoutineAdded, clockLabel, skipRoutineItemNow, startRoutineItemTimer } from '../lib/routineTimer';
 import { confirmDialog, Modal, NumberInput } from './ui';
 import { displayMs, fmtClock, isCount, isEnded, isReady, isRunning } from '../../shared/timer';
-import { AddTimeButtons, useTick } from './TimerPill';
+import { AddTimeButtons, useTick, RESTART_TITLE, timerActions, useRestartable } from './TimerPill';
 import { PlaceChip } from './TrainingPlace';
 import { itemPlace } from '../lib/maps';
 import { prepareTraining } from '../mapsRuntime';
@@ -90,6 +90,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
   const next = nextRoutineItem(day, dr);
   const runningHere = timer?.routine?.dayRoutineId === dr.id ? timer : null;
   useTick(!!runningHere);
+  const restartable = useRestartable();
   const ref = (itemId: string) => ({ seasonId: season.id, dayId: day.id, dayRoutineId: dr.id, itemId });
 
   const toggleItem = (itemId: string, done: boolean | undefined) => {
@@ -265,13 +266,20 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
                     </button>
                   </>
                 ) : live && !isCount(live) ? (
-                  <button
-                    className={`icon-btn ${isReady(live) ? 'on-toggle' : ''}`}
-                    title={isReady(live) ? 'Start' : isRunning(live) ? 'Pause' : 'Resume'}
-                    onClick={() => window.rlj.timerControl('toggle')}
-                  >
-                    {isRunning(live) ? <Pause size={15} /> : <Play size={15} />}
-                  </button>
+                  <>
+                    {restartable(live) && (
+                      <button className="icon-btn" title={RESTART_TITLE} aria-label="Restart the timer" onClick={() => void timerActions(live).restart()}>
+                        <RotateCcw size={15} />
+                      </button>
+                    )}
+                    <button
+                      className={`icon-btn ${isReady(live) ? 'on-toggle' : ''}`}
+                      title={isReady(live) ? 'Start' : isRunning(live) ? 'Pause' : 'Resume'}
+                      onClick={() => window.rlj.timerControl('toggle')}
+                    >
+                      {isRunning(live) ? <Pause size={15} /> : <Play size={15} />}
+                    </button>
+                  </>
                 ) : kind === 'amount' ? (
                   <button
                     className={`icon-btn ${isLogging ? 'on-toggle' : ''}`}

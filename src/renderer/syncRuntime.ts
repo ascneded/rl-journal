@@ -136,6 +136,7 @@ export function startSyncRuntime() {
       overlayHotkey: s.overlayHotkey,
       timerSkipHotkey: s.timerSkipHotkey,
       timerPauseAway: s.timerPauseAway,
+      timerRestart: s.timerRestart,
       statsApiDir: s.liveGameEnabled ? s.rlInstallDir ?? '' : '',
       statsApiFind: s.liveGameEnabled && !s.rlInstallDir,
       statsApiUsed: !!s.lastLocalPlayer,

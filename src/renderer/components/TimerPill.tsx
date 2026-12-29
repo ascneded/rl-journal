@@ -1,8 +1,8 @@
 // Running timer in the top bar: always visible while a timer exists, with pause / stop / cancel.
 import { useEffect, useRef, useState } from 'react';
-import { Check, Eye, EyeOff, ListChecks, Pause, Play, Plus, SkipForward, Square, Timer, Watch, X } from 'lucide-react';
+import { Check, Eye, EyeOff, ListChecks, Pause, Play, Plus, RotateCcw, SkipForward, Square, Timer, Watch, X } from 'lucide-react';
 import { useStore } from '../store';
-import { ADD_TIME_MAX_MINUTES, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, isWaitingForGame, MORE_MINUTES, parseAddMinutes, type TimerState } from '../../shared/timer';
+import { ADD_TIME_MAX_MINUTES, canRestart, countedMs, displayMs, earlyMinutes, elapsedMs, fmtClock, fmtCount, fullMinutes, isCount, isCountUp, isEnded, isReady, isRunning, isWaitingForGame, MORE_MINUTES, parseAddMinutes, RESTART_FREE_MS, type TimerState } from '../../shared/timer';
 import { fmtMinutes } from '../lib/format';
 import { confirmDialog } from './ui';
 import { moreOfPrevious, skippableTimer, skipRoutineItemNow } from '../lib/routineTimer';
@@ -35,6 +35,14 @@ function SkipButton({ timer, onDone }: { timer: TimerState; onDone?: () => void 
       <SkipForward size={14} /> Skip
     </button>
   );
+}
+
+export const RESTART_TITLE = 'Restart: back to the start, and it waits until you press Start';
+
+/** Whether to show Restart for a timer: only when it's turned on in Settings (1.58, off by default). */
+export function useRestartable() {
+  const on = useStore((s) => s.data.settings.timerRestart);
+  return (t: TimerState) => on && canRestart(t);
 }
 
 export function useTick(active: boolean) {
@@ -108,7 +116,22 @@ export function timerActions(timer: TimerState) {
     if (ok) await window.rlj.timerControl('cancel');
     return ok;
   };
-  return { toggle, finish, cancel };
+  /** Back to the start, waiting for Start. Asks first when a minute or more would be thrown away. */
+  const restart = async () => {
+    const counted = countedMs(timer);
+    if (counted >= RESTART_FREE_MS) {
+      const ok = await confirmDialog({
+        title: `Restart this ${up ? 'stopwatch' : 'timer'}?`,
+        body: `The ${fmtClock(counted)} so far isn’t logged. It waits until you press Start.`,
+        confirmLabel: 'Restart',
+        danger: true,
+      });
+      if (!ok) return false;
+    }
+    await window.rlj.timerControl('restart');
+    return true;
+  };
+  return { toggle, finish, cancel, restart };
 }
 
 export function TimerPill() {
@@ -284,6 +307,7 @@ function ClockButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
   const up = isCountUp(timer);
   const doneSoFar = earlyMinutes(timer);
   const actions = timerActions(timer);
+  const restartable = useRestartable();
   if (isEnded(timer)) {
     return (
       <div className="row wrap" style={{ marginTop: 12, gap: 8 }}>
@@ -327,6 +351,11 @@ function ClockButtons({ timer, onDone }: { timer: TimerState; onDone?: () => voi
       {!up && (
         <button className="btn small ghost" onClick={() => window.rlj.timerControl('add5')} title="Give this training 5 more minutes">
           <Plus size={14} /> 5 min
+        </button>
+      )}
+      {restartable(timer) && (
+        <button className="btn small ghost" onClick={actions.restart} title={RESTART_TITLE}>
+          <RotateCcw size={14} /> Restart
         </button>
       )}
       <button className="btn small ghost" onClick={async () => (await actions.cancel()) && onDone?.()}>
