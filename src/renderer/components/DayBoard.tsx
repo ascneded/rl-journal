@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Crown, Dumbbell, Gamepad2, Trophy } from 'lucide-react';
 import { useStore } from '../store';
-import { LB_GAME_POINTS, LB_MVP_FROM, type LbDayRow, type LbMvp, type LbToday } from '../../shared/leaderboard';
+import { LB_GAME_POINTS, LB_MVP_FROM, mvpDeadline, type LbDayRow, type LbMvp, type LbToday } from '../../shared/leaderboard';
 import { currentDate } from '../lib/journal';
 import { formatDate, todayISO } from '../lib/dates';
 import { fmtMinutes, fmtNum, plural } from '../lib/format';
@@ -114,7 +114,7 @@ export function DayView({ day, onOpen }: { day: LbToday; onOpen: (name: string) 
         </table>
       </div>
       <div className="muted small lb-note">
-        {`1 point for every minute of timed training, ${LB_GAME_POINTS} for every ranked game. Gold = the most of the day. The MVP is decided once everyone has ended their day, or two days later if somebody forgets to.`}
+        {`1 point for every minute of timed training, ${LB_GAME_POINTS} for every ranked game. Gold = the most of the day. The MVP is decided once everyone has ended their day, at ${new Date(mvpDeadline(day.date)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} the next morning at the latest.`}
         {day.total > 0 && ` You've been the MVP ${plural(day.total, 'time')}.`}
       </div>
     </>

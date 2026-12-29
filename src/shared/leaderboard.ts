@@ -22,6 +22,14 @@ export const LB_GAME_POINTS = 7;
 export const lbPoints = (d: { minutes: number; games: number }) => d.minutes + LB_GAME_POINTS * d.games;
 /** The first day with an MVP. */
 export const LB_MVP_FROM = '2026-12-27';
+/** 1.56 (owner's wish): the MVP is decided at this time the next morning at the latest, on the owner's clock. */
+const LB_MVP_BY = { hour: 8, zone: 'Asia/Jerusalem' };
+/** The moment (ms) the MVP of the day `date` is decided at the latest. */
+export function mvpDeadline(date: string): number {
+  const utc = Date.parse(date) + (24 + LB_MVP_BY.hour) * 3_600_000;
+  const there = +new Intl.DateTimeFormat('en-US', { timeZone: LB_MVP_BY.zone, hour: 'numeric', hourCycle: 'h23' }).format(utc);
+  return utc - (there - LB_MVP_BY.hour) * 3_600_000;
+}
 
 export interface LbDay {
   date: string;
@@ -114,7 +122,7 @@ export interface LbDayRow {
   mvps: number;
 }
 
-/** The MVP of a day. `final`: everyone has ended that day and the reward is given; until then `waiting` = who hasn't yet. */
+/** The MVP of a day. `final`: everyone has ended that day (or it's past `mvpDeadline()`) and the reward is given; until then `waiting` = who hasn't yet. */
 export interface LbMvp {
   date: string;
   name: string;

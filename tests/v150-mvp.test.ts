@@ -63,17 +63,17 @@ describe('the MVP of the day', () => {
     expect((await look(o, 'me', '2026-12-20', '2026-12-28T18:00:00Z')).date).toBe('2026-12-28');
   });
 
-  it('is decided once, when the day is over everywhere', async () => {
+  it('is decided once, at 8:00 the next morning', async () => {
     const o = online();
     play(o, 'ann', [d('2026-12-28', 100)]);
     play(o, 'bob', [d('2026-12-28', 90)]);
     o.db.exec("UPDATE players SET updated_at = '2026-12-28T20:00:00.000Z'");
-    const early = await look(o, 'ann', '2026-12-29', '2026-12-29T11:59:00Z');
+    const early = await look(o, 'ann', '2026-12-29', '2026-12-29T05:59:00Z');
     expect(early).toMatchObject({ last: { name: 'ann', me: true, final: false, points: 100 }, won: [], total: 0 });
     expect((early.last as any).waiting.map((w: any) => w.name)).toEqual(['ann', 'bob']);
     // Played late, arrived in time.
     play(o, 'bob', [d('2026-12-28', 90, 3)]);
-    expect((await look(o, 'bob', '2026-12-29', '2026-12-29T12:00:00Z'))).toMatchObject({ last: { name: 'bob', final: true }, won: [{ date: '2026-12-28', minutes: 90, games: 3, points: 111 }], total: 1 });
+    expect((await look(o, 'bob', '2026-12-29', '2026-12-29T06:00:00Z'))).toMatchObject({ last: { name: 'bob', final: true }, won: [{ date: '2026-12-28', minutes: 90, games: 3, points: 111 }], total: 1 });
     // Too late: the reward stays where it is.
     play(o, 'ann', [d('2026-12-28', 900)]);
     play(o, 'new', [d('2026-12-28', 950)], '2026-12-30');

@@ -350,8 +350,10 @@ export interface Settings {
   rankNotify?: RankNotifyState;
   /** 1.27: ids of the ranked reward titles already announced (the "New item" screen), so none is shown twice. */
   titlesSeen?: string[];
-  /** 1.50: the newest day whose MVP reward was already announced. */
+  /** 1.50: the newest day whose MVP reward already has its notification. */
   mvpSeen?: string;
+  /** 1.56: the newest day whose MVP screen you closed. Until then it comes back, also after a restart. */
+  mvpShown?: string;
   /** 1.33: who the user is playing private matches against now; only for games of that day (`date`). */
   friendSession?: { friendIds: string[]; date: string };
   closeToTray: boolean;

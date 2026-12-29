@@ -4,7 +4,7 @@
 // the MVP of the day before (1.52: and who still has to end that day); nobody can read anybody's older days. 1.53: about
 // a single game somebody can only ask when they logged that same game themselves.
 import { currentSeason, seasonCalendar } from '../src/shared/rlSeasons';
-import { LB_ACCOUNTS, LB_ACTIVITIES, LB_ASK, LB_FROM, LB_GAME_ASK, LB_GAME_POINTS, LB_MVP_FROM, LB_PICTURE_MAX, LB_PORT, lbPoints, type LbToday } from '../src/shared/leaderboard';
+import { LB_ACCOUNTS, LB_ACTIVITIES, LB_ASK, LB_FROM, LB_GAME_ASK, LB_GAME_POINTS, LB_MVP_FROM, LB_PICTURE_MAX, LB_PORT, lbPoints, mvpDeadline, type LbToday } from '../src/shared/leaderboard';
 
 interface Statement {
   bind(...values: unknown[]): Statement;
@@ -193,33 +193,32 @@ export function dayAverages(
 /** Best day first: points, then training, then who joined first. */
 const BEST = `d.minutes + ${LB_GAME_POINTS} * d.games DESC, d.minutes DESC, p.joined_at, p.id`;
 
-/** The moment `plus` days after the day `date` starts in UTC, in ms (SQL). */
-const after = (date: string, plus: number) => `(julianday(${date}) - 2440587.5 + ${plus}) * ${DAY}`;
-
 /**
  * 1.52 (wish): is the day `date` still waiting for this player? (SQL; p = the player, o = the day they're on.)
- * Yes until they end it: with End day, or at the time their days end by themselves. Until noon UTC the day after, when
- * the day is over in every time zone, that's everyone who used the app in the last week. From then on only players who
- * did something that day. Apps older than 1.52 don't tell which day they're on: they're waited for until that noon.
+ * Yes until they end it: with End day, or at the time their days end by themselves. Everyone who used the app in the last
+ * week is waited for, but never past `mvpDeadline()`. Apps older than 1.52 don't tell which day they're on: they're
+ * waited for until then.
  */
 const WAITS = (date: string, now: string) => `
   p.hidden = 0 AND NOT COALESCE(o.date > ${date} OR o.ends + (julianday(${date}) - julianday(o.date)) * ${DAY} <= ${now}, 0)
-  AND CASE WHEN ${now} < ${after(date, 1.5)} THEN julianday(p.updated_at) > ${now} / ${DAY}.0 + 2440587.5 - 7
-    ELSE o.date IS NOT NULL AND EXISTS (SELECT 1 FROM days x WHERE x.player_id = p.id AND x.date = ${date}) END`;
+  AND julianday(p.updated_at) > ${now} / ${DAY}.0 + 2440587.5 - 7`;
 
-/** Gives every day that everyone has ended its MVP, once. After noon UTC two days later it isn't waited any longer. */
+/** Gives every day that everyone has ended its MVP, once. 1.56 (owner's wish): from 8:00 the next morning it isn't waited any longer. */
 async function settleMvps(env: Env, now = Date.now()) {
+  // The newest day that's past its deadline.
+  let over = isoDay(now);
+  while (mvpDeadline(over) > now) over = isoDay(Date.parse(over) - DAY);
   await env.DB.prepare(
     `INSERT OR IGNORE INTO mvps (date, player_id, minutes, games)
      SELECT date, player_id, minutes, games FROM (
        SELECT d.*, ROW_NUMBER() OVER (PARTITION BY d.date ORDER BY ${BEST}) AS place FROM days d JOIN players p ON p.id = d.player_id
        WHERE p.hidden = 0 AND d.date >= ?1 AND d.date > COALESCE((SELECT MAX(date) FROM mvps), '')
-         AND (?2 >= ${after('d.date', 2.5)} OR d.date NOT IN (
+         AND (d.date <= ?3 OR d.date NOT IN (
            SELECT t.date FROM (SELECT DISTINCT date FROM days WHERE date >= ?1) t JOIN players p LEFT JOIN open_days o ON o.player_id = p.id WHERE ${WAITS('t.date', '?2')}
          ))
      ) WHERE place = 1`,
   )
-    .bind(LB_MVP_FROM, now)
+    .bind(LB_MVP_FROM, now, over)
     .run();
 }
 

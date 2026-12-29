@@ -75,8 +75,8 @@ interface State {
   rankUpBigDay: boolean;
   /** 1.27: new ranked reward titles waiting for their "New item" screen, first one showing. */
   titleQueue: PlayerTitle[];
-  /** 1.50: the "MVP of the day" reward screen, or null when it's closed. */
-  mvpWin: { win: LbMvpWin; total: number } | null;
+  /** 1.56: the days you were the MVP, as the leaderboard last said (null: not asked yet). */
+  mvpWins: { won: LbMvpWin[]; total: number } | null;
   /** The custom app icon (data URL), or null for the built-in one. */
   appIcon: string | null;
   navigate: (v: View, opts?: { replace?: boolean }) => void;
@@ -136,7 +136,7 @@ export const useStore = create<State>((set, get) => ({
   rankUp: null,
   rankUpBigDay: false,
   titleQueue: [],
-  mvpWin: null,
+  mvpWins: null,
   appIcon: null,
   navigate: (v, opts) =>
     set((s) => ({

@@ -81,6 +81,12 @@ export type LbSort = 'training' | 'rank' | 'games' | 'trainingDay' | 'gamesDay';
 /** 1.50: the MVP days that weren't announced yet, oldest first. */
 export const newMvpWins = (won: LbMvpWin[], seen: string | undefined) => won.filter((w) => !seen || w.date > seen).sort((a, b) => (a.date < b.date ? -1 : 1));
 
+/** 1.56: the MVP screen to show next, oldest first, with how many times you had been the MVP by then; null when you've seen them all. */
+export function nextMvpScreen(wins: { won: LbMvpWin[]; total: number } | null, shown: string | undefined): { win: LbMvpWin; total: number } | null {
+  const left = wins ? newMvpWins(wins.won, shown) : [];
+  return left.length ? { win: left[0], total: wins!.total - left.length + 1 } : null;
+}
+
 export function winRate(r: Pick<LbRow, 'wins' | 'losses'>): number | undefined {
   const n = r.wins + r.losses;
   return n ? r.wins / n : undefined;

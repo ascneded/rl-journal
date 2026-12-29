@@ -47,14 +47,12 @@ describe('the MVP waits for everyone', () => {
     expect(await last(o, '2026-12-29T02:10:00Z')).toEqual({ name: 'bob', final: true, waiting: undefined });
   });
 
-  it('also past noon, as long as somebody who played has not ended the day', async () => {
+  it('until 8:00 the next morning, also when somebody who played has not ended the day (1.56)', async () => {
     const o = online();
     player(o, 'ann', { days: { [D]: 100 }, open: NEXT });
     player(o, 'bob', { days: { [D]: 90 }, open: D });
-    expect(await last(o, '2026-12-29T18:00:00Z')).toMatchObject({ final: false, waiting: ['bob'] });
-    // Forgotten: two days later it's decided without them.
-    expect(await last(o, '2026-12-30T11:59:00Z')).toMatchObject({ final: false });
-    expect(await last(o, '2026-12-30T12:00:00Z')).toMatchObject({ name: 'ann', final: true });
+    expect(await last(o, '2026-12-29T05:59:00Z')).toMatchObject({ final: false, waiting: ['bob'] });
+    expect(await last(o, '2026-12-29T06:00:00Z')).toMatchObject({ name: 'ann', final: true });
   });
 
   it('waits for somebody who may still come online that day, but not for who has been away', async () => {
@@ -63,9 +61,8 @@ describe('the MVP waits for everyone', () => {
     player(o, 'gone', { open: '2026-12-10', seen: '2026-12-10T10:00:00.000Z' });
     player(o, 'late', { open: D, seen: '2026-12-27T10:00:00.000Z' });
     expect(await last(o, '2026-12-28T21:00:00Z')).toMatchObject({ final: false, waiting: ['late'] });
-    // Nothing done by noon the day after: the day is over everywhere.
-    expect(await last(o, '2026-12-29T11:59:00Z')).toMatchObject({ final: false });
-    expect(await last(o, '2026-12-29T12:00:00Z')).toMatchObject({ name: 'ann', final: true });
+    expect(await last(o, '2026-12-29T05:59:00Z')).toMatchObject({ final: false });
+    expect(await last(o, '2026-12-29T06:00:00Z')).toMatchObject({ name: 'ann', final: true });
   });
 
   it('knows when a day ends by itself, also with the app closed', async () => {
@@ -85,18 +82,18 @@ describe('the MVP waits for everyone', () => {
     player(o, 'old', { days: { [D]: 90 } });
     player(o, 'cheat', { days: { [D]: 900 }, open: D });
     o.db.exec("UPDATE players SET hidden = 1 WHERE id = 'cheat'");
-    expect(await last(o, '2026-12-29T11:00:00Z')).toMatchObject({ final: false, waiting: ['old'] });
-    expect(await last(o, '2026-12-29T12:00:00Z')).toMatchObject({ name: 'ann', final: true });
+    expect(await last(o, '2026-12-29T05:00:00Z')).toMatchObject({ final: false, waiting: ['old'] });
+    expect(await last(o, '2026-12-29T06:00:00Z')).toMatchObject({ name: 'ann', final: true });
   });
 
   it('never decides a day before the one before it', async () => {
     const o = online();
     player(o, 'ann', { days: { '2026-12-27': 10, [D]: 100 }, open: NEXT });
     player(o, 'bob', { days: { '2026-12-27': 50 }, open: '2026-12-27' });
-    await last(o, '2026-12-28T23:00:00Z');
+    await last(o, '2026-12-28T05:00:00Z');
     expect(o.db.prepare('SELECT date FROM mvps').all()).toEqual([]);
     player(o, 'bob', { open: NEXT });
-    await last(o, '2026-12-28T23:30:00Z');
+    await last(o, '2026-12-28T05:30:00Z');
     expect(o.db.prepare('SELECT date, player_id AS id FROM mvps ORDER BY date').all().map((r: any) => `${r.date} ${r.id}`)).toEqual(['2026-12-27 bob', '2026-12-28 ann']);
   });
 });
