@@ -2407,6 +2407,42 @@ textarea.input.desc {
   border-color: color-mix(in srgb, var(--good) 35%, transparent);
 }
 
+/* 1.62: a finished routine folds to its top line. */
+.routine-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.routine-toggle .chev {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.routine-toggle:hover .chev {
+  color: var(--text);
+}
+
+.routine-toggle[aria-expanded='true'] .chev {
+  transform: rotate(180deg);
+}
+
+.routine-items[hidden] {
+  display: none;
+}
+
 .routine-items {
   display: flex;
   flex-direction: column;

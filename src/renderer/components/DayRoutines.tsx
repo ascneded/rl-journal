@@ -1,6 +1,6 @@
 // Routines started on a day: tick items off, run their timers one after another.
 import { useState } from 'react';
-import { Check, ListChecks, MonitorUp, Pause, PenLine, Play, Plus, Repeat, RotateCcw, SkipForward, Timer, Trash2, Watch } from 'lucide-react';
+import { Check, ChevronDown, ListChecks, MonitorUp, Pause, PenLine, Play, Plus, Repeat, RotateCcw, SkipForward, Timer, Trash2, Watch } from 'lucide-react';
 import { useStore } from '../store';
 import {
   activityById,
@@ -151,47 +151,68 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
   const nextKind = next ? itemKind(next) : 'time';
   const nextClock = next ? clockLabel(day, next) : '';
   const pct = p.total ? (p.done / p.total) * 100 : 0;
+  // Finished: only its top line is left; a click shows the list again. Going on with it and finishing again folds it again.
+  const [opened, setOpened] = useState(false);
+  if (opened && !p.complete) setOpened(false);
+  const canFold = p.complete && !runningHere;
+  const folded = canFold && !opened;
+  const head = (
+    <>
+      <ListChecks size={16} color="var(--series-2, var(--orange))" />
+      <b className="ellipsis">{dr.name}</b>
+      <span className="muted small">
+        {p.done}/{p.total}
+        {p.minutesTotal > 0 && ` · ${fmtMinutes(p.minutesDone)} of ${fmtMinutes(p.minutesTotal)}`}
+        {p.stopwatchMinutes > 0 && ` · ${fmtMinutes(p.stopwatchMinutes)} stopwatch`}
+      </span>
+      {p.complete && (
+        <span className="badge green">
+          <Check size={12} /> Done
+        </span>
+      )}
+    </>
+  );
   return (
-    <div className={`card routine-card ${p.complete ? 'complete' : ''}`}>
-      <div className="row between" style={{ gap: 10, marginBottom: 10 }}>
-        <div className="row" style={{ gap: 8, minWidth: 0 }}>
-          <ListChecks size={16} color="var(--series-2, var(--orange))" />
-          <b className="ellipsis">{dr.name}</b>
-          <span className="muted small">
-            {p.done}/{p.total}
-            {p.minutesTotal > 0 && ` · ${fmtMinutes(p.minutesDone)} of ${fmtMinutes(p.minutesTotal)}`}
-            {p.stopwatchMinutes > 0 && ` · ${fmtMinutes(p.stopwatchMinutes)} stopwatch`}
-          </span>
-          {p.complete && (
-            <span className="badge green">
-              <Check size={12} /> Done
-            </span>
-          )}
-        </div>
-        <div className="row" style={{ gap: 4 }}>
-          <button
-            className={`btn small ghost ${dr.autoNext ? 'on-toggle' : ''}`}
-            title="When an item's timer ends, start the next item's timer by itself"
-            aria-pressed={!!dr.autoNext}
-            onClick={() =>
-              mutateDay((d) => {
-                const x = findDayRoutine(d, dr.id);
-                if (x) x.autoNext = !x.autoNext;
-              })
-            }
-          >
-            <Repeat size={13} /> Auto-next {dr.autoNext ? 'on' : 'off'}
+    <div className={`card routine-card ${p.complete ? 'complete' : ''} ${folded ? 'folded' : ''}`}>
+      <div className="row between" style={{ gap: 10, marginBottom: folded ? 0 : 10 }}>
+        {canFold ? (
+          <button className="routine-toggle" aria-expanded={!folded} title={folded ? 'Show the trainings' : 'Hide the trainings'} onClick={() => setOpened(folded)}>
+            {head}
+            <ChevronDown size={16} className="chev" />
           </button>
+        ) : (
+          <div className="row" style={{ gap: 8, minWidth: 0 }}>
+            {head}
+          </div>
+        )}
+        <div className="row" style={{ gap: 4 }}>
+          {!folded && (
+            <button
+              className={`btn small ghost ${dr.autoNext ? 'on-toggle' : ''}`}
+              title="When an item's timer ends, start the next item's timer by itself"
+              aria-pressed={!!dr.autoNext}
+              onClick={() =>
+                mutateDay((d) => {
+                  const x = findDayRoutine(d, dr.id);
+                  if (x) x.autoNext = !x.autoNext;
+                })
+              }
+            >
+              <Repeat size={13} /> Auto-next {dr.autoNext ? 'on' : 'off'}
+            </button>
+          )}
           <button className="icon-btn" title="Remove this routine from the day" aria-label="Remove routine" onClick={remove}>
             <Trash2 size={15} />
           </button>
         </div>
       </div>
-      <div className="progress" style={{ marginBottom: 10 }}>
-        <div style={{ width: `${pct}%` }} />
-      </div>
-      <div className="routine-items">
-        {dr.items.map((item, i) => {
+      {!folded && (
+        <div className="progress" style={{ marginBottom: 10 }}>
+          <div style={{ width: `${pct}%` }} />
+        </div>
+      )}
+      <div className="routine-items" hidden={folded}>
+        {(folded ? [] : dr.items).map((item, i) => {
           const act = activityById(data, item.activityId);
           const sec = act ? sectionById(data, act.sectionId) : undefined;
           const live = runningHere?.routine?.itemId === item.id ? runningHere : null;
