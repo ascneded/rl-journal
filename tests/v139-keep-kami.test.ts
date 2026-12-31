@@ -1,4 +1,4 @@
-// 1.39: holding Kami!, a bar shows what you need to keep it (120 min today, 18 ranked games a day over 7 days).
+// 1.39: holding Kami!, a bar shows what you need to keep it (1.63: 135 min and 18 ranked games a day over 7 days).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -73,13 +73,13 @@ describe('the bar to keep Kami!', () => {
     return { data, season };
   }
 
-  it('is on the day page, with training today and the ranked games average', () => {
+  it('is on the day page, with the training and the ranked games average', () => {
     const { data, season } = kami(60);
     expect(rankNow(data, day(8)).level).toBe(10);
     const html = render(data, 8, NextRankBar, { seasonId: season.id });
     expect(html).toContain('Keep your rank');
-    expect(html).toContain('width:50%');
-    expect(html).toContain('Timed training today: 60 of 120 min');
+    expect(html).toContain('width:98%');
+    expect(html).toContain('7-day timed training average: 132 of 135 min a day');
     expect(html).toContain('7-day ranked games average: 20 of 18 a day');
   });
 
@@ -92,9 +92,9 @@ describe('the bar to keep Kami!', () => {
 
   it('is on the Ranks page too, and the list of ranks stays secret', () => {
     const html = render(kami(60).data, 8, RanksPage);
-    expect(html).toContain('60 min (needs 120)');
+    expect(html).toContain('132 min (needs 135)');
     expect(html).toContain('20 (needs 18)');
-    expect(html).toContain('Fill both bars before the day is over');
+    expect(html).toContain('Fill both bars before you end the day');
     expect(html).toContain(GODS_TEXT);
   });
 

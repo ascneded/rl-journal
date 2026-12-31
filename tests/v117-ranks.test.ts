@@ -243,17 +243,19 @@ describe('keeping a rank', () => {
     expect(hold(54)).toBe(5);
   });
 
-  it('judges Possessed on the last 2 days', () => {
-    const { data, season } = setup();
-    train(season, day(1), 120);
-    games(data, season, day(1), 17);
-    train(season, day(2), 95); // 1.38.2: Possessed is kept with 95 min a day (was 85)
-    train(season, day(3), 95);
-    train(season, day(4), 90);
-    expect(levelOn(data, day(4))).toBe(8);
-    const r = seasonRanks(data, day(5))[0];
+  it('judges Possessed on the 7-day average (1.63)', () => {
+    const possessed = (last: number) => {
+      const { data, season } = setup();
+      for (let n = 1; n <= 9; n++) {
+        train(season, day(n), n === 9 ? last : 105);
+        games(data, season, day(n), 12);
+      }
+      return seasonRanks(data, day(10))[0];
+    };
+    expect(possessed(35).level).toBe(8); // 6 × 105 + 35 = 95 a day
+    const r = possessed(34);
     expect(r.level).toBe(7);
-    expect(r.events.at(-1)).toEqual({ date: day(4), from: 8, to: 7, how: 'drop' });
+    expect(r.events.at(-1)).toEqual({ date: day(9), from: 8, to: 7, how: 'drop' });
   });
 
   it('keeps Possessed reached with the average safe for its first 2 days', () => {
@@ -275,7 +277,7 @@ describe('keeping a rank', () => {
     expect(levelOn(data, day(3))).toBe(7);
   });
 
-  it('judges Ascended on the last 2 days: holds at 110 min, drops at 109 (1.38.2)', () => {
+  it('judges Ascended on the 7-day average (1.63): holds at 110 min, drops at 109', () => {
     const ascended = (minutes: number) => {
       const { data, season } = setup();
       train(season, day(1), 120);
@@ -289,24 +291,22 @@ describe('keeping a rank', () => {
     expect(ascended(110).level).toBe(9);
     const dropped = ascended(109);
     expect(dropped.level).toBe(8);
-    expect(dropped.events.at(-1)).toEqual({ date: day(3), from: 9, to: 8, how: 'drop' });
+    expect(dropped.events.at(-1)).toEqual({ date: day(8), from: 9, to: 8, how: 'drop' });
   });
 
-  it('judges Kami! on every single day', () => {
-    const kami = (bad: number) => {
+  it('judges Kami! on the 7-day average (1.63): holds at 135 min, drops under it', () => {
+    const kami = (last: number) => {
       const { data, season } = setup();
-      train(season, day(1), 120);
-      games(data, season, day(1), 22);
-      for (let n = 2; n <= 30; n++) {
-        train(season, day(n), n === 11 ? bad : 120); // 1.38.2: 120 min (was 100)
-        games(data, season, day(n), 15);
+      for (let n = 1; n <= 8; n++) {
+        train(season, day(n), n === 8 ? last : 150);
+        games(data, season, day(n), 20);
       }
-      return seasonRanks(data, day(30))[0];
+      return seasonRanks(data, day(9))[0];
     };
-    expect(kami(120).level).toBe(10);
-    const dropped = kami(119);
+    expect(kami(45).level).toBe(10); // 6 × 150 + 45 = 135 a day: one short day is fine
+    const dropped = kami(44);
     expect(dropped.level).toBe(9);
-    expect(dropped.events.at(-1)).toEqual({ date: day(11), from: 10, to: 9, how: 'drop' });
+    expect(dropped.events.at(-1)).toEqual({ date: day(8), from: 10, to: 9, how: 'drop' });
   });
 
   it('keeps Kami! safe only on the day you reach it', () => {
@@ -317,19 +317,15 @@ describe('keeping a rank', () => {
     expect(levelOn(data, day(3))).toBe(9);
   });
 
-  it('can win a rank back on the same day it drops', () => {
+  it('can win a dropped rank back as soon as the average reaches it again (1.63)', () => {
     const { data, season } = setup();
-    train(season, day(1), 120);
-    games(data, season, day(1), 22);
-    for (let n = 2; n <= 8; n++) train(season, day(n), 170);
-    for (let n = 2; n <= 9; n++) games(data, season, day(n), 20); // 1.24: Kami! also needs 20 ranked games a day on average
-    train(season, day(9), 50);
-    // Day 9 is under 120 min, so Kami! drops; but the 7-day average is still over 145, so it's back.
-    const r = seasonRanks(data, day(10))[0];
-    expect(r.level).toBe(10);
+    for (const n of [1, 2, 3, 5, 6, 7]) train(season, day(n), 40);
+    // Day 5: 26.7 min over 3 days, so Journeyman drops; days 5-7 are 40 a day again, so it's back.
+    const r = seasonRanks(data, day(8))[0];
+    expect(r.level).toBe(5);
     expect(r.events.slice(1)).toEqual([
-      { date: day(9), from: 10, to: 9, how: 'drop' },
-      { date: day(9), from: 9, to: 10, how: 'avg' },
+      { date: day(5), from: 5, to: 4, how: 'drop' },
+      { date: day(7), from: 4, to: 5, how: 'avg' },
     ]);
   });
 });

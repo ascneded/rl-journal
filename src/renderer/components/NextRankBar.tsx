@@ -2,7 +2,7 @@
 // 1.23: only the average is shown (one big day is hidden). 1.24: and the ranked games average from Warrior up (1.28: from Passionate up).
 // 1.26 (owner's wish): toward a secret rank (Possessed, Ascended, Kami!) no numbers, just GODS_TEXT.
 // 1.35 / 1.37 (owner's wish): their bar and % appear once you're at 50 % (still without the averages).
-// 1.39 (owner's wish): at Kami! there's no next rank: the bar shows what you need today to keep it.
+// 1.39 (owner's wish): at Kami! there's no next rank: the bar shows what you need to keep it (1.63: 7-day averages).
 import { useMemo } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useStore } from '../store';
@@ -33,7 +33,7 @@ export function NextRankBar({ seasonId }: { seasonId: string }) {
             <div style={{ width: `${pct}%` }} />
           </div>
           <div className="muted tiny next-rank-ways">
-            Timed training today: {Math.floor(keep.training.avg)} of {keep.training.min} min
+            {keep.training.days}-day timed training average: {Math.floor(keep.training.avg)} of {keep.training.min} min a day
           </div>
           {keep.games && (
             <div className="muted tiny">

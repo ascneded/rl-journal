@@ -1,5 +1,5 @@
 // 1.17: Ranks: your rank this season, what the next rank needs, how to keep it, and every rank.
-// 1.18: averages over 3 / 7 days to climb, 7 / 2 / 1 days to keep; no "rank X of 9" numbers.
+// 1.18: averages over 3 / 7 days to climb, 7 days to keep (1.63); no "rank X of 9" numbers.
 // 1.19: click your emblem to see the rank-up screen again.
 // 1.23 (owner's wish): one big day still works but is hidden: this page only shows the average rules.
 // 1.24: from Warrior up the next rank also shows its ranked games average (1.28: from Passionate up).
@@ -321,8 +321,8 @@ export function RanksPage() {
                   </div>
                 )}
                 <div className="muted small" style={{ marginTop: 8 }}>
-                  {def.showHold // 1.39: Kami! is judged on every single day
-                    ? 'Fill both bars before the day is over to keep your rank.'
+                  {def.showHold // 1.39: Kami! shows what keeps it (1.63: 7-day averages)
+                    ? 'Fill both bars before you end the day to keep your rank. The averages drop when a new day starts, but that never costs you a rank: only a day that is over counts.'
                     : hold.kind === 'safe'
                     ? rank?.oneDay
                       ? `${def.name} can't drop before ${formatDate(hold.safeFrom)}. From the end of that day it drops to ${rankDef(def.level - 1).name} if your average is under ${def.hold.min} min a day.`
