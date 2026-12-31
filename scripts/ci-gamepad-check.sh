@@ -11,7 +11,9 @@ shots="$2"
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$shots"
 work="$(mktemp -d)"
-export RLJ_USER_DATA="$work/profile" HOME="$work/home"
+# (A temp folder of its own: checks that run at the same time would unpack the AppImage over each other.)
+export RLJ_USER_DATA="$work/profile" HOME="$work/home" TMPDIR="$work/tmp"
+mkdir -p "$TMPDIR"
 unset XDG_CONFIG_HOME XDG_DATA_HOME RLJ_SMOKE_TEST RLJ_SMOKE_OVERLAY RLJ_FIND_INSTALL
 log="$RLJ_USER_DATA/logs/main.log"
 pad="$work/pad"

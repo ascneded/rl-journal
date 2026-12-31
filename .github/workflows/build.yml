@@ -121,9 +121,14 @@ jobs:
 
   # The extra buttons of a GameSir Tarantula 8K as shortcuts: a pretend one, plugged in through the kernel (uhid).
   # As a normal user, who may not read it at first. And a normal controller (uinput): the routines, the Free Play question.
+  # (On a machine each: one starts without the game.)
   controller:
     needs: build
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [controller, gamepad]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -144,19 +149,12 @@ jobs:
           npm install --no-save --no-package-lock --ignore-scripts ws > /dev/null 2>&1
           chmod +x app/RL-Journal-x86_64.AppImage
           export XDG_SESSION_TYPE=wayland APPIMAGE_EXTRACT_AND_RUN=1
-          timeout 220 xvfb-run -n 97 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; bash scripts/ci-gamepad-check.sh app/RL-Journal-x86_64.AppImage controller-shots" > gamepad.log 2>&1 &
-          gamepad=$!
-          timeout 170 xvfb-run -n 93 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; bash scripts/ci-controller-check.sh app/RL-Journal-x86_64.AppImage controller-shots" 2>&1 | tee controller.log
-          wait $gamepad || true
-          echo "================ Normal controller"
-          cat gamepad.log
-          grep -q CONTROLLER_CHECK_OK controller.log
-          grep -q GAMEPAD_CHECK_OK gamepad.log
+          timeout 220 xvfb-run -n 93 -s "-screen 0 1600x900x24" bash -c "openbox & sleep 1; bash scripts/ci-${{ matrix.check }}-check.sh app/RL-Journal-x86_64.AppImage controller-shots"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: linux-controller-shots
+          name: linux-${{ matrix.check }}-shots
           if-no-files-found: ignore
           path: controller-shots/
 
@@ -204,7 +202,12 @@ jobs:
         shell: pwsh
         run: |
           npx electron --version
+          # The machine opens a "WSL must be updated" window of its own at some point, over everything.
+          $guard = Start-Job { while ($true) { Get-CimInstance Win32_Process -Filter "Name='wsl.exe'" | ForEach-Object { $by = Get-CimInstance Win32_Process -Filter "ProcessId=$($_.ParentProcessId)"; "closed $($_.CommandLine), opened by $($by.Name) $($by.CommandLine)"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 300 } }
           node scripts/ci-xbox-check.mjs node_modules/electron/dist/electron.exe xbox-shots .
+          $result = $LASTEXITCODE
+          Receive-Job $guard
+          exit $result
 
       - uses: actions/upload-artifact@v4
         if: always()
