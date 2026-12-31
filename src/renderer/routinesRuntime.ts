@@ -11,6 +11,9 @@ let open = false;
 let busy = false;
 /** The row that was picked while another timer runs: picking it once more is yes. */
 let asked = '';
+let askedAt = 0;
+/** A key held down repeats (on Linux it can't be told apart): that's not the second press. */
+const REPEAT_MS = 700;
 let sent = '';
 let clock: number | null = null;
 
@@ -40,10 +43,15 @@ export async function pickRoutine(id: string) {
   if (busy) return;
   const state = routinePickerState();
   if (state.blocked || !state.rows.some((r) => r.id === id)) return;
-  if (stopsTimer(id, useStore.getState().timer) && asked !== id) {
-    asked = id;
-    push();
-    return;
+  if (stopsTimer(id, useStore.getState().timer)) {
+    const now = Date.now();
+    const again = asked === id && now - askedAt > REPEAT_MS;
+    askedAt = now;
+    if (!again) {
+      asked = id;
+      push();
+      return;
+    }
   }
   asked = '';
   busy = true;

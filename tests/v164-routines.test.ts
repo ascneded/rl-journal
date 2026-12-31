@@ -139,7 +139,13 @@ describe('routines', () => {
     // Another one was picked instead: asked again.
     await pickRoutine(`new:${data.routines[0].id}`);
     expect(fake.started).toEqual([]);
+    // (Enter held down repeats: not a second press.)
     await pickRoutine(`new:${data.routines[0].id}`);
+    expect(fake.started).toEqual([]);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 1500);
+    await pickRoutine(`new:${data.routines[0].id}`);
+    clock.mockRestore();
     expect(fake.started).toMatchObject([{ activityName: 'Air dribble' }]);
     expect(fake.hidden).toBe(1);
     fake.open(false);

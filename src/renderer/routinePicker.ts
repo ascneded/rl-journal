@@ -66,7 +66,8 @@ function renderFooter() {
   go.textContent = question ? 'Yes, start this one' : (r?.action ?? 'Start');
   go.title = go.textContent;
   const does = r?.resume ? 'resume' : 'start';
-  $('keys').textContent = state.pad ? `D-pad pick · ${state.pad.go} ${does} · ${state.pad.close} close` : `↑ ↓ pick · Enter ${does} · Esc close`;
+  const or = (key: string, button?: string) => (button ? `${key} / ${button}` : key);
+  $('keys').textContent = `${or('↑ ↓', state.pad && 'D-pad')} pick · ${or('Enter', state.pad?.go)} ${does} · ${or('Esc', state.pad?.close)} close`;
 }
 
 function select(id: string) {
