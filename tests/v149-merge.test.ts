@@ -92,7 +92,7 @@ describe('settings and routines', () => {
   });
 
   it('no two shortcuts can be the same', () => {
-    expect(otherShortcuts(createDefaultData().settings, 'mapHotkey').map((o) => o.name)).toEqual(['pause', 'done', 'skip', 'close overlay']);
+    expect(otherShortcuts(createDefaultData().settings, 'mapHotkey').map((o) => o.name)).toEqual(['pause', 'done', 'skip', 'close overlay', 'routines']);
   });
 
   it('a training ended early keeps its time and comes back at the end', () => {

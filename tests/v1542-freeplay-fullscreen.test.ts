@@ -40,13 +40,12 @@ vi.mock('node:child_process', async (real) => ({
 }));
 
 import { OverlayManager, type GameScreen } from '../src/main/overlay';
-import { FreeplayWatch, OFFER_AFTER_MS, OFFER_SHOWN_MS } from '../src/renderer/lib/maps';
+import { FreeplayWatch, OFFER_AFTER_MS } from '../src/renderer/lib/maps';
 
 describe('the Free Play question over the game', () => {
   let timer: any;
   let screenNow: GameScreen;
   let focused: boolean;
-  let waiting: boolean[];
   let overlay: OverlayManager;
   const ask = { id: 'freeplay-1', kind: 'freeplay' as const, title: '', tone: 'ask' as const, accept: 'Track it' };
   beforeEach(() => {
@@ -54,9 +53,8 @@ describe('the Free Play question over the game', () => {
     fake.calls.length = 0;
     timer = null;
     focused = false;
-    waiting = [];
     screenNow = 'fullscreen';
-    overlay = new OverlayManager({ preload: '', load: () => undefined, mainWindowFocused: () => focused, gameConnected: () => true, gameScreen: () => screenNow, onWaiting: (w) => waiting.push(w), pickerOpen: () => false, getTimer: () => timer, hint: () => '' });
+    overlay = new OverlayManager({ preload: '', load: () => undefined, mainWindowFocused: () => focused, gameConnected: () => true, gameScreen: () => screenNow, pickerOpen: () => false, getTimer: () => timer, hint: () => '' });
   });
   afterEach(() => {
     overlay.destroy();
@@ -67,10 +65,9 @@ describe('the Free Play question over the game', () => {
     overlay.setPrompt(ask);
     vi.advanceTimersByTime(60_000);
     expect(fake.calls).toEqual([]);
-    expect(waiting).toEqual([true]);
     expect(overlay.asks()).toBe(true);
     overlay.setPrompt(null);
-    expect(waiting).toEqual([true, false]);
+    expect(overlay.asks()).toBe(false);
   });
 
   it('does not open on the way back into the game, and keeps waiting while the app is in front', () => {
@@ -86,7 +83,6 @@ describe('the Free Play question over the game', () => {
     screenNow = 'fullscreen';
     vi.advanceTimersByTime(20_000);
     expect(fake.calls).toEqual([]);
-    expect(waiting).toEqual([true]);
   });
 
   it('opens over a borderless game, and at once where it cannot tell', () => {
@@ -94,7 +90,6 @@ describe('the Free Play question over the game', () => {
     overlay.setPrompt(ask);
     vi.advanceTimersByTime(3000);
     expect(fake.calls).toEqual(['show']);
-    expect(waiting).toEqual([true, false]);
     overlay.setPrompt(null);
     vi.advanceTimersByTime(5000);
     screenNow = null;
@@ -116,9 +111,6 @@ describe('the Free Play question over the game', () => {
     const w = new FreeplayWatch();
     const on = { inFreeplay: true, busy: false, enabled: true };
     w.tick(on, 0);
-    const end = OFFER_AFTER_MS + 10 * OFFER_SHOWN_MS;
-    for (let t = OFFER_AFTER_MS; t <= end; t += 1000) expect(w.tick({ ...on, waiting: true }, t)).toBe(true);
-    expect(w.tick(on, end + OFFER_SHOWN_MS - 1000)).toBe(true);
-    expect(w.tick(on, end + OFFER_SHOWN_MS)).toBe(false);
+    for (let t = OFFER_AFTER_MS; t <= 3_600_000; t += 1000) expect(w.tick(on, t)).toBe(true);
   });
 });

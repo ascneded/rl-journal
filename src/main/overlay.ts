@@ -30,8 +30,6 @@ export interface OverlayHooks {
   gameConnected: () => boolean;
   /** Opening a window over a game in real full screen takes the player out of it (Windows). */
   gameScreen?: () => GameScreen;
-  /** The Free Play question can't be shown over the game for now: the app keeps it until it's answered. */
-  onWaiting?: (waiting: boolean) => void;
   getTimer: () => TimerState | null;
   /** 1.48: the user closed the overlay, or it's back. */
   onClosed?: (closed: boolean) => void;
@@ -74,7 +72,6 @@ export class OverlayManager {
   /** Since when the game is in front and not in full screen (0 = it isn't). */
   private settledAt = 0;
   private recheck: NodeJS.Timeout | null = null;
-  private waiting = false;
 
   constructor(private hooks: OverlayHooks) {}
 
@@ -176,8 +173,6 @@ export class OverlayManager {
       clearTimeout(this.recheck);
       this.recheck = null;
     }
-    // Once held back, the question waits (also while the app is in front) until it's shown, answered or gone.
-    this.setWaiting(this.enabled && this.size > 0 && !show && this.prompt?.kind === 'freeplay' && (held || this.waiting));
     // One main.log line per change, to see why the overlay did or didn't show.
     const state = !wanted ? (!this.enabled ? 'turned off' : this.size <= 0 ? 'size 0%' : 'nothing to show') : this.closed ? 'closed by the user' : show ? 'shown' : held ? 'held back, not to take you out of the game' : !game ? 'waiting for Rocket League' : 'RL Journal NewPath is focused';
     if (state !== this.lastState) {
@@ -234,12 +229,6 @@ export class OverlayManager {
     }
     this.settledAt ||= Date.now();
     return Date.now() - this.settledAt < SETTLED;
-  }
-
-  private setWaiting(waiting: boolean) {
-    if (waiting === this.waiting) return;
-    this.waiting = waiting;
-    this.hooks.onWaiting?.(waiting);
   }
 
   /** Show on the overlay that a press (shortcut or click) was received. */

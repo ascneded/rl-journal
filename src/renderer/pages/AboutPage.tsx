@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Brain, Crown, ExternalLink, Gauge, Laugh, Lightbulb, Rocket, ShieldCheck, Sparkles, Target, Trophy, Users } from 'lucide-react';
 import { useStore } from '../store';
-import logo from '../../../build/icon.svg';
+import { iconArt } from '../lib/appIcons';
 
 /** His in-game name, exactly as it is in game. */
 const IGN = 'Ascènd.';
@@ -36,7 +36,7 @@ export function AboutPage() {
   return (
     <div className="page about-page">
       <div className="about-hero card">
-        <img className="about-logo" src={appIcon ?? logo} alt="" draggable={false} />
+        <img className="about-logo" src={iconArt(appIcon)} alt="" draggable={false} />
         <div>
           <div className="about-kicker">About</div>
           <h1 className="about-title">RL Journal NewPath</h1>

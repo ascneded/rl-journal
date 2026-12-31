@@ -1,7 +1,9 @@
 import type { LiveMatchResult, LiveStatus, LocalPlayer, MainSettings, RlSeasonInfo, StatsApiSetupResult, UpdateStatus } from '../shared/model';
 import type { LegacyLoaderSettings, MapJob, MapLoadSource, MapsState, PickerKey } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
-import type { PadAction, PadExtraInfo, PadStyle, XboxInfo } from '../shared/pad';
+import type { AppIconChoice, AppIconState } from '../shared/icons';
+import type { PadAction, PadExtraInfo, PadNavKey, PadStyle, XboxInfo } from '../shared/pad';
+import type { RoutinePickerState } from '../shared/routinePicker';
 import type { LbBoard, LbFound, LbGame, LbPlayer, LbSharedGame, LbStatus, LbSummary, LbToday, LbWeek } from '../shared/leaderboard';
 import type { GameOutcome, GamesCheck, GamesLookup } from '../shared/games';
 import type { TimerAction, TimerCompletion, TimerStart, TimerState } from '../shared/timer';
@@ -72,6 +74,20 @@ declare global {
       hotkeyCheck(accel: string): Promise<'ok' | 'taken' | 'invalid'>;
       hotkeySuspend(on: boolean): Promise<void>;
       padPress(action: PadAction): void;
+      /** The question on the overlay was answered with the controller. */
+      padAnswer(yes: boolean): void;
+      /** Rocket League is open (only watched while a shortcut for the routines is set). */
+      onGameAround(cb: (around: boolean) => void): () => void;
+      /** 1.64: the routines over the game. The app window fills them in and starts what's picked there. */
+      onRoutinesOpen(cb: (open: boolean) => void): () => void;
+      onRoutinesGo(cb: (id: string) => void): () => void;
+      onRoutinesState(cb: (s: RoutinePickerState) => void): () => void;
+      routinesGet(): Promise<RoutinePickerState | null>;
+      routinesState(s: RoutinePickerState): void;
+      routinesGo(id: string): void;
+      routinesKey(key: PadNavKey): void;
+      routinesToggle(): Promise<void>;
+      routinesHide(): Promise<void>;
       padSeen(info: { style: PadStyle; mapping: string; name: string }): void;
       /** Read the buttons the window can't see (or stop); what's held comes through onPadExtra. */
       padExtra(on: boolean): void;
@@ -81,10 +97,12 @@ declare global {
       onPadXbox(cb: (info: XboxInfo) => void): () => void;
       awaySupported(): Promise<boolean>;
       fetchSeasons(): Promise<RlSeasonInfo[] | null>;
-      /** The custom app icon as a data URL, or null for the built-in icon. */
-      iconGet(): Promise<string | null>;
-      iconSet(dataUrl: string): Promise<string | null>;
-      iconReset(): Promise<null>;
+      /** The app icon in use, and the player's own picture. */
+      iconGet(): Promise<AppIconState>;
+      /** Use one of the app's icons, or 'custom' for the player's picture. Null when it didn't work. */
+      iconChoose(choice: AppIconChoice): Promise<AppIconState | null>;
+      /** Save a picture (data URL) and use it. */
+      iconSet(dataUrl: string): Promise<AppIconState | null>;
       setTitleBar(c: { color: string; symbolColor: string }): Promise<void>;
       /** The shared leaderboard (1.43); null while the app has none. */
       leaderboardGet(): Promise<LbStatus | null>;
@@ -113,7 +131,6 @@ declare global {
       pressOverlayPrompt(yes: boolean): Promise<void>;
       onOverlayPrompt(cb: (p: OverlayPrompt | null) => void): () => void;
       onOverlayAnswer(cb: (a: { id: string; yes: boolean }) => void): () => void;
-  onOverlayWaiting(cb: (waiting: boolean) => void): () => void;
       mapsGet(): Promise<MapsState>;
       mapsRefresh(): Promise<MapsState>;
       mapsLoad(id: string, source: MapLoadSource): Promise<MapJob>;

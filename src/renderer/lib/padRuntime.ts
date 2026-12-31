@@ -1,7 +1,23 @@
 // Controller shortcuts: while a timer exists (or the overlay asks something) and a shortcut is set, the
 // app window reads the controllers 50 times a second and tells the main process what was pressed. The
 // window keeps running in the background (backgroundThrottling is off), so this works while you play.
-import { heldButtons, isExtraButton, PadChords, padStyle, type PadCombos, type PadExtraInfo, type PadExtraState, type PadStyle, type XboxInfo } from '../../shared/pad';
+// 1.64: also while Rocket League is open and the routines have a shortcut, and while they're open over the game: then the
+// controller moves through the list.
+import {
+  FreshPresses,
+  heldButtons,
+  isExtraButton,
+  leftStick,
+  PadAnswer,
+  PadChords,
+  PadNav,
+  padStyle,
+  type PadCombos,
+  type PadExtraInfo,
+  type PadExtraState,
+  type PadStyle,
+  type XboxInfo,
+} from '../../shared/pad';
 import { useStore } from '../store';
 
 let suspended = false;
@@ -63,13 +79,22 @@ export function readPads(): PadSnapshot {
 
 export function currentCombos(): PadCombos {
   const s = useStore.getState().data.settings;
-  return { pause: s.padPause, finish: s.padFinish, skip: s.padSkip };
+  return { pause: s.padPause, finish: s.padFinish, skip: s.padSkip, routines: s.padRoutines };
 }
+
+/** What the buttons do right now: run the shortcuts, answer the overlay's question, or move through the routines. */
+type Mode = 'off' | 'shortcuts' | 'question' | 'routines';
 
 export function startPad() {
   const chords = new PadChords();
+  const fresh = new FreshPresses();
+  const answer = new PadAnswer();
+  const nav = new PadNav();
   const seen = new Set<string>();
   let poll: number | null = null;
+  let mode: Mode = 'off';
+  let gameAround = false;
+  let routinesOpen = false;
   const tick = () => {
     const pads = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p && p.connected);
     for (const p of pads) {
@@ -78,7 +103,15 @@ export function startPad() {
       window.rlj.padSeen({ style: padStyle(p.id, p.mapping), mapping: p.mapping, name: p.id });
     }
     if (suspended) return chords.reset();
-    for (const action of chords.frame(allHeld(pads))) window.rlj.padPress(action);
+    const now = Date.now();
+    const held = fresh.frame(allHeld(pads), now);
+    if (mode === 'routines') for (const key of nav.frame(held, leftStick(pads) || (xbox.stick ?? 0), now)) window.rlj.routinesKey(key);
+    if (mode === 'question') {
+      const a = answer.frame(held, currentCombos(), now);
+      if (typeof a === 'boolean') window.rlj.padAnswer(a);
+      else if (a && useStore.getState().timer) window.rlj.padPress(a);
+    }
+    for (const action of chords.frame(held)) window.rlj.padPress(action);
   };
   window.rlj.onPadExtra((info) => {
     extra = info;
@@ -89,22 +122,46 @@ export function startPad() {
     if (poll !== null) tick();
   });
   const sync = () => {
-    const { timer, prompt } = useStore.getState();
-    const combos = currentCombos();
+    const { timer, prompt, overlayClosed } = useStore.getState();
+    const all = currentCombos();
+    const asking = !!prompt?.accept && !overlayClosed;
+    const next: Mode = routinesOpen ? 'routines' : asking ? 'question' : timer || prompt?.accept || (gameAround && all.routines?.length) ? 'shortcuts' : 'off';
+    // Only what can be used now: over the routines nothing but closing them, for a question not the two that answer it.
+    const combos: PadCombos = next === 'routines' || (next === 'shortcuts' && !timer) ? { routines: all.routines } : next === 'question' ? { skip: all.skip, routines: all.routines } : all;
+    if (next !== mode) {
+      mode = next;
+      // A button that's still down from what came before isn't a new press: one press never does two things.
+      fresh.restart(Date.now());
+      chords.reset();
+      answer.reset();
+      nav.reset();
+    }
     chords.setCombos(combos);
-    const any = Object.values(combos).some((c) => c && c.length > 0);
-    const want = any && (!!timer || !!prompt?.accept);
-    shortcutNeedsExtra = want && Object.values(combos).some((c) => c?.some(isExtraButton));
+    const used = next === 'question' ? all : combos;
+    const any = Object.values(used).some((c) => c && c.length > 0);
+    const want = next === 'routines' || (next !== 'off' && any);
+    shortcutNeedsExtra = want && Object.values(used).some((c) => c?.some(isExtraButton));
     syncExtra();
     shortcutsOn = want;
     syncXbox();
-    if (want && poll === null) poll = window.setInterval(tick, 20);
+    if (want && poll === null) {
+      fresh.restart(Date.now());
+      poll = window.setInterval(tick, 20);
+    }
     if (!want && poll !== null) {
       window.clearInterval(poll);
       poll = null;
       chords.reset();
     }
   };
+  window.rlj.onGameAround?.((around) => {
+    gameAround = around;
+    sync();
+  });
+  window.rlj.onRoutinesOpen?.((open) => {
+    routinesOpen = open;
+    sync();
+  });
   sync();
   useStore.subscribe(sync);
 }

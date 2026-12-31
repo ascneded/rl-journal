@@ -1,11 +1,21 @@
 // Linux desktop integration: app-menu entry for the AppImage, "start when I log in" and XWayland.
 import { app } from 'electron';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { promises as fs, existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DEFAULT_ICON, type AppIconChoice } from '../shared/icons';
 
 const DESKTOP_FILE = 'rl-journal.desktop';
+
+/** The icon's name in the menu entry. Each icon has its own: desktops keep showing the old picture of a name they know. */
+export function menuIconName(choice: AppIconChoice, picture: Buffer) {
+  if (choice === DEFAULT_ICON) return 'rl-journal';
+  return `rl-journal-${choice === 'custom' ? createHash('sha256').update(picture).digest('hex').slice(0, 10) : choice}`;
+}
+const MENU_ICON = /^rl-journal(-[0-9a-z]+)?\.png$/;
+let menuIcon = 'rl-journal';
 
 const dataHome = () => process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
 const configHome = () => process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
@@ -97,7 +107,7 @@ function desktopEntry(args: string, extra = '') {
     'Name=RL Journal NewPath',
     'Comment=Rocket League training and games journal',
     `Exec=${quoteExec(launchTarget())}${args}`,
-    'Icon=rl-journal',
+    `Icon=${menuIcon}`,
     'Terminal=false',
     'Categories=Game;Utility;',
     'StartupWMClass=RL Journal NewPath',
@@ -118,30 +128,38 @@ async function writeIfChanged(file: string, text: string) {
  * When started from an AppImage, add RL Journal NewPath to the app menu (and keep the path current,
  * since updates and moving the file change it). Runs on every start; cheap when nothing changed.
  */
-export async function integrateAppImage(iconFile: string | undefined) {
+export async function integrateAppImage(iconFile: string | undefined, choice: AppIconChoice) {
   if (process.platform !== 'linux' || !process.env.APPIMAGE) return;
   try {
-    if (iconFile && existsSync(iconFile)) {
-      const dest = path.join(dataHome(), 'icons', 'hicolor', '512x512', 'apps', 'rl-journal.png');
-      // Compared byte for byte: the icon can be a picture the user picked (Settings → Appearance).
-      const [a, b] = await Promise.all([fs.readFile(iconFile).catch(() => null), fs.readFile(dest).catch(() => null)]);
-      if (!b || !a || !a.equals(b)) {
-        await fs.mkdir(path.dirname(dest), { recursive: true });
-        await fs.copyFile(iconFile, dest);
+    const picture = iconFile ? await fs.readFile(iconFile).catch(() => null) : null;
+    const dir = path.join(dataHome(), 'icons', 'hicolor', '512x512', 'apps');
+    if (picture) {
+      menuIcon = menuIconName(choice, picture);
+      const dest = path.join(dir, `${menuIcon}.png`);
+      const there = await fs.readFile(dest).catch(() => null);
+      if (!there?.equals(picture)) {
+        await fs.mkdir(dir, { recursive: true });
+        await fs.writeFile(dest, picture);
       }
     }
     await writeIfChanged(path.join(dataHome(), 'applications', DESKTOP_FILE), desktopEntry(' %U'));
+    if (existsSync(autostartFile())) await writeIfChanged(autostartFile(), autostartEntry());
+    // Nothing points at the icon from before any more.
+    for (const name of await fs.readdir(dir).catch(() => [])) if (MENU_ICON.test(name) && name !== `${menuIcon}.png`) await fs.unlink(path.join(dir, name)).catch(() => undefined);
   } catch (err) {
     console.warn('AppImage integration failed', err);
   }
 }
 
+const autostartFile = () => path.join(configHome(), 'autostart', DESKTOP_FILE);
+const autostartEntry = () => desktopEntry(' --hidden', 'X-GNOME-Autostart-enabled=true');
+
 /** Linux autostart via ~/.config/autostart (the XDG standard all desktops follow). */
 export async function setLinuxAutostart(enabled: boolean) {
   if (process.platform !== 'linux' || !app.isPackaged) return;
-  const file = path.join(configHome(), 'autostart', DESKTOP_FILE);
+  const file = autostartFile();
   try {
-    if (enabled) await writeIfChanged(file, desktopEntry(' --hidden', 'X-GNOME-Autostart-enabled=true'));
+    if (enabled) await writeIfChanged(file, autostartEntry());
     else await fs.unlink(file).catch(() => undefined);
   } catch (err) {
     console.warn('Autostart setup failed', err);

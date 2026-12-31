@@ -3,10 +3,10 @@
 // front, so in the game no shortcut ever arrived. PlayStation controllers come in another way and always worked.
 // XInput only knows game controllers (never the keyboard) and is asked only while a shortcut can be used or is recorded.
 
-import type { XboxInfo } from '../shared/pad';
+import { STICK_AT, type Stick, type XboxInfo } from '../shared/pad';
 
-/** One controller: its buttons as XInput gives them, or null when nothing is connected there. */
-export type XInputState = { buttons: number; left: number; right: number } | null;
+/** One controller: its buttons and left stick (up = positive) as XInput gives them, or null when nothing is connected there. */
+export type XInputState = { buttons: number; left: number; right: number; stickY?: number } | null;
 export type XInputRead = (slot: number) => XInputState;
 
 /** XInput's button bits, by the number each button has in the browser's standard layout (src/shared/pad.ts). */
@@ -48,7 +48,7 @@ export function windowsXInput(): XInputRead {
     get = lib.func('XInputGetState', 'uint32', args);
   }
   const state = Buffer.alloc(16);
-  return (slot) => (get(slot, state) === 0 ? { buttons: state.readUInt16LE(4), left: state[6], right: state[7] } : null);
+  return (slot) => (get(slot, state) === 0 ? { buttons: state.readUInt16LE(4), left: state[6], right: state[7], stickY: state.readInt16LE(10) } : null);
 }
 
 const SLOTS = 4;
@@ -59,6 +59,7 @@ const LOOK_MS = 2000;
 export class XboxReader {
   private slots = new Set<number>();
   private held: number[] = [];
+  private stick: Stick = 0;
   private timers: NodeJS.Timeout[] = [];
   private logged = 0;
 
@@ -69,7 +70,7 @@ export class XboxReader {
   ) {}
 
   info(): XboxInfo {
-    return { count: this.slots.size, held: this.held };
+    return { count: this.slots.size, held: this.held, ...(this.stick ? { stick: this.stick } : {}) };
   }
 
   start() {
@@ -95,20 +96,25 @@ export class XboxReader {
   /** What's held on any of them. */
   tick(changed = false) {
     const held = new Set<number>();
+    let stick: Stick = 0;
     for (const slot of [...this.slots]) {
       const s = this.read(slot);
-      if (s) xinputButtons(s).forEach((b) => held.add(b));
-      else {
+      if (s) {
+        xinputButtons(s).forEach((b) => held.add(b));
+        const y = (s.stickY ?? 0) / 32767;
+        if (Math.abs(y) >= STICK_AT) stick = y > 0 ? -1 : 1;
+      } else {
         this.slots.delete(slot);
         changed = true;
       }
     }
-    this.update([...held].sort((a, b) => a - b), changed);
+    this.update([...held].sort((a, b) => a - b), changed, stick);
   }
 
-  private update(held: number[], changed: boolean) {
-    if (!changed && held.join() === this.held.join()) return;
+  private update(held: number[], changed: boolean, stick: Stick = 0) {
+    if (!changed && stick === this.stick && held.join() === this.held.join()) return;
     this.held = held;
+    this.stick = stick;
     this.onChange(this.info());
   }
 }

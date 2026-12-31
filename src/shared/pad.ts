@@ -2,9 +2,9 @@
 // standard gamepad layout (0 = A / Cross, 1 = B / Circle, ... 12-15 = D-pad, 16 = Xbox / PS). The app
 // window reads the controllers (also in the background) and tells the main process what was pressed.
 
-export type PadAction = 'pause' | 'finish' | 'skip';
+export type PadAction = 'pause' | 'finish' | 'skip' | 'routines';
 export type PadStyle = 'playstation' | 'xbox' | 'other';
-export const PAD_ACTIONS: PadAction[] = ['pause', 'finish', 'skip'];
+export const PAD_ACTIONS: PadAction[] = ['pause', 'finish', 'skip', 'routines'];
 
 const PLAYSTATION = ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'PS', 'Touchpad'];
 const XBOX = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Xbox', 'Share'];
@@ -23,6 +23,11 @@ export const isExtraButton = (index: number) => EXTRA_NAMES.has(index);
  * other-mode: found, but it only reports these buttons in PC mode
  */
 export type PadExtraState = 'off' | 'none' | 'open' | 'denied' | 'other-mode';
+/** A stick pushed up (-1), down (1) or neither, like the browser's axes. */
+export type Stick = -1 | 0 | 1;
+/** How far a stick has to be pushed to count (0-1). */
+export const STICK_AT = 0.6;
+
 export interface PadExtraInfo {
   state: PadExtraState;
   held: number[];
@@ -32,6 +37,8 @@ export interface XboxInfo {
   /** How many are connected. */
   count: number;
   held: number[];
+  /** The left stick: up (-1), down (1) or neither. */
+  stick?: Stick;
 }
 /** Lets the person at the computer read GameSir controllers (Linux). Works in bash, zsh and fish. */
 export const PAD_RULE_COMMAND =
@@ -115,6 +122,112 @@ export class PadChords {
     const c = this.combos[a]!;
     return PAD_ACTIONS.some((o) => o !== a && (this.combos[o]?.length ?? 0) > 0 && inside(c, this.combos[o]!));
   }
+}
+
+/**
+ * One press never does two things: what was held just before a change (a question was answered, the routines opened) counts
+ * for nothing until it's let go.
+ */
+export class FreshPresses {
+  private old = new Set<number>();
+  private last = new Set<number>();
+  private lastAt = 0;
+  private from = 0;
+
+  restart(now: number) {
+    if (now - this.lastAt < 2000) this.last.forEach((b) => this.old.add(b));
+    this.from = now;
+  }
+
+  frame(pressed: ReadonlySet<number>, now: number): Set<number> {
+    // (Right after a restart a controller may not be read yet: nothing held then doesn't mean let go.)
+    if (now - this.from > 150) for (const b of [...this.old]) if (!pressed.has(b)) this.old.delete(b);
+    this.last = new Set(pressed);
+    this.lastAt = now;
+    return new Set([...pressed].filter((b) => !this.old.has(b)));
+  }
+}
+
+/** How long to hold a shortcut to answer a question. */
+export const ANSWER_HOLD_MS = 700;
+
+/**
+ * Answers a question on the overlay: the pause shortcut held = yes, the done shortcut held = no. Held and not pressed,
+ * because these can be buttons the game uses too (Options opens its menu): a press while playing isn't an answer. A short
+ * press still does what it always does (it pauses the timer that's running).
+ */
+export class PadAnswer {
+  private since: { action: 'pause' | 'finish'; at: number } | null = null;
+  /** Part of a bigger shortcut that was pressed: not an answer until it's let go. */
+  private spoiled = false;
+
+  reset() {
+    this.since = null;
+    this.spoiled = false;
+  }
+
+  /** true / false = the answer, 'pause' / 'finish' = only pressed. */
+  frame(pressed: ReadonlySet<number>, combos: PadCombos, now: number): boolean | 'pause' | 'finish' | null {
+    const down = (a: PadAction) => !!combos[a]?.length && combos[a]!.every((b) => pressed.has(b));
+    const held = (['pause', 'finish'] as const).filter(down);
+    if (!held.length) {
+      const pressedOnly = this.spoiled ? null : (this.since?.action ?? null);
+      this.reset();
+      return pressedOnly;
+    }
+    // Both at once, or one that's inside a bigger shortcut that's down: the bigger one is meant.
+    const action = held.find((a) => !held.some((o) => o !== a && inside(combos[a]!, combos[o]!))) ?? held[0];
+    if (PAD_ACTIONS.some((o) => o !== action && down(o) && inside(combos[action]!, combos[o]!))) this.spoiled = true;
+    if (this.spoiled) return null;
+    if (this.since?.action !== action) this.since = { action, at: now };
+    if (now - this.since.at < ANSWER_HOLD_MS) return null;
+    this.reset();
+    this.spoiled = true; // once per hold
+    return action === 'pause';
+  }
+}
+
+export type PadNavKey = 'Up' | 'Down' | 'Enter' | 'Escape';
+const NAV_FIRST_MS = 380;
+const NAV_NEXT_MS = 110;
+
+/** Moves through a list with the D-pad or the left stick (held: it goes on), Cross / A picks, Circle / B closes. */
+export class PadNav {
+  private last = new Set<PadNavKey>();
+  private again = 0;
+
+  reset() {
+    this.last.clear();
+  }
+
+  frame(pressed: ReadonlySet<number>, stick: Stick, now: number): PadNavKey[] {
+    const down = new Set<PadNavKey>();
+    if (pressed.has(12) || stick === -1) down.add('Up');
+    else if (pressed.has(13) || stick === 1) down.add('Down');
+    if (pressed.has(0)) down.add('Enter');
+    if (pressed.has(1)) down.add('Escape');
+    const out: PadNavKey[] = [];
+    for (const k of down) {
+      if (!this.last.has(k)) {
+        out.push(k);
+        if (k === 'Up' || k === 'Down') this.again = now + NAV_FIRST_MS;
+      } else if ((k === 'Up' || k === 'Down') && now >= this.again) {
+        out.push(k);
+        this.again = now + NAV_NEXT_MS;
+      }
+    }
+    this.last = down;
+    return out;
+  }
+}
+
+/** Where the left sticks of these controllers are pushed. */
+export function leftStick(pads: ReadonlyArray<{ axes?: ReadonlyArray<number> } | null>): Stick {
+  for (const p of pads) {
+    const y = p?.axes?.[1] ?? 0;
+    if (Math.abs(y) >= STICK_AT) return y < 0 ? -1 : 1;
+  }
+  return 0;
 }
 
 /** Which other shortcut already uses exactly these buttons. */

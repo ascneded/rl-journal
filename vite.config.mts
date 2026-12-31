@@ -21,11 +21,12 @@ export default defineConfig({
     outDir: `${root}dist`,
     emptyOutDir: true,
     rollupOptions: {
-      // The app window, the in-game timer overlay and the in-game map picker.
+      // The app window, the in-game timer overlay, and the maps and routines to pick from over the game.
       input: {
         main: `${root}src/renderer/index.html`,
         overlay: `${root}src/renderer/overlay.html`,
         maps: `${root}src/renderer/maps.html`,
+        routines: `${root}src/renderer/routines.html`,
       },
     },
   },

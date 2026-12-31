@@ -1,25 +1,25 @@
-// The in-game map picker: a small window over the game with the maps, opened with a shortcut (F3). Unlike the timer
-// overlay it takes the keyboard, so maps can be searched and picked; closing it gives the game its focus back.
+// A small window over the game to pick something from: a map (F3) or, since 1.64, a routine (F4). Unlike the timer
+// overlay it takes the keyboard, so you can search and pick; closing it gives the game its focus back.
 //
 // On Linux (X11 / XWayland) it never takes the focus: a fullscreen game that loses it leaves the screen. There it's
 // an override-redirect window (drawn above fullscreen, ignored by the window manager) and, while it's open, the
 // keys it needs are grabbed as shortcuts, so the game keeps the focus. Like the Linux RL Map Loader did.
-import { app, BrowserWindow, globalShortcut, screen } from 'electron';
+import { app, BrowserWindow, globalShortcut, screen, type WebContents } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { log } from './log';
-import type { PickerKey } from '../shared/maps';
+import { NAV_KEYS, type PickerKey } from '../shared/maps';
 
 const WIDTH = 420;
 const HEIGHT = 600;
 
-/** The keys the picker takes while it's open without the focus (Linux). */
-const GRAB_KEYS = [
-  'Escape', 'Up', 'Down', 'PageUp', 'PageDown', 'Home', 'End', 'Enter', 'Backspace', 'Space',
-  ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split(''),
-];
-
+/** The keys a picker with a search box takes while it's open without the focus (Linux). One without only takes NAV_KEYS. */
+export const SEARCH_KEYS = [...NAV_KEYS, 'Backspace', 'Space', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('')];
 
 export interface PickerHooks {
+  /** For main.log: "map picker". */
+  name: string;
+  title: string;
+  keys: readonly string[];
   preload: string;
   load: (win: BrowserWindow) => void;
   icon?: string;
@@ -31,7 +31,7 @@ export interface PickerHooks {
   log?: (...args: unknown[]) => void;
 }
 
-export class MapPicker {
+export class GamePicker {
   private win: BrowserWindow | null = null;
   private open = false;
   private ready = false;
@@ -50,6 +50,11 @@ export class MapPicker {
 
   isOpen() {
     return this.open;
+  }
+
+  /** Is this its page? */
+  owns(sender: WebContents) {
+    return !!this.win && !this.win.isDestroyed() && this.win.webContents === sender;
   }
 
   send(channel: string, payload: unknown) {
@@ -81,7 +86,7 @@ export class MapPicker {
     };
     if (this.ready) reveal();
     else win.webContents.once('did-finish-load', reveal);
-    log('map picker opened');
+    log(`${this.hooks.name} opened`);
     this.hooks.onToggle(true);
   }
 
@@ -90,7 +95,7 @@ export class MapPicker {
     this.open = false;
     this.releaseKeys();
     this.dragFrom = null;
-    log('map picker closed');
+    log(`${this.hooks.name} closed`);
     if (this.win && !this.win.isDestroyed()) {
       this.remember(this.win);
       // Hiding the active window hands the focus to the one below it: the game.
@@ -117,7 +122,7 @@ export class MapPicker {
       focusable: !this.hooks.keepGameFocus,
       alwaysOnTop: true,
       hasShadow: false,
-      title: 'RL Journal NewPath maps',
+      title: this.hooks.title,
       icon: this.hooks.icon,
       backgroundColor: '#00000000',
       webPreferences: { preload: this.hooks.preload, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
@@ -142,7 +147,7 @@ export class MapPicker {
   }
 
   private grabKeys() {
-    for (const key of GRAB_KEYS) {
+    for (const key of this.hooks.keys) {
       if (this.grabbed.includes(key) || globalShortcut.isRegistered(key)) continue;
       try {
         if (globalShortcut.register(key, () => this.key(key))) this.grabbed.push(key);
@@ -150,7 +155,7 @@ export class MapPicker {
         /* not a key this system knows */
       }
     }
-    if (this.grabbed.length < GRAB_KEYS.length) this.hooks.log?.('map picker: some keys are taken', GRAB_KEYS.length - this.grabbed.length);
+    if (this.grabbed.length < this.hooks.keys.length) this.hooks.log?.(`${this.hooks.name}: some keys are taken`, this.hooks.keys.length - this.grabbed.length);
   }
 
   private releaseKeys() {
@@ -158,7 +163,8 @@ export class MapPicker {
     this.grabbed = [];
   }
 
-  private key(key: string) {
+  /** A key pressed while it's open without the focus, or a button on the controller. */
+  key(key: string) {
     if (!this.open) return;
     if (key === 'Escape') return this.hide();
     const k: PickerKey =

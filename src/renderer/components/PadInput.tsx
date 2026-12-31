@@ -5,7 +5,7 @@ import { comboTakenBy, PAD_RULE_COMMAND, PadRecorder, padComboLabel, type PadAct
 import { currentCombos, readPads, suspendPad } from '../lib/padRuntime';
 import { useStore } from '../store';
 
-const NAMES: Record<PadAction, string> = { pause: 'pause', finish: 'done', skip: 'skip' };
+const NAMES: Record<PadAction, string> = { pause: 'pause', finish: 'done', skip: 'skip', routines: 'routines' };
 
 export function PadInput(props: { action: PadAction; value: number[]; onChange: (combo: number[], style: PadStyle | null) => void }) {
   const savedStyle = useStore((s) => s.data.settings.padStyle) ?? 'xbox';

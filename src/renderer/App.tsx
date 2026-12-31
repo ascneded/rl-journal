@@ -28,7 +28,7 @@ import { PlayerPage } from './pages/PlayerPage';
 import { leaderboardOn } from '../shared/leaderboard';
 import { rankDef, rankNotes, rankNow, wonWithBigDay } from './lib/ranks';
 import { applyTheme } from './lib/theme';
-import logo from '../../build/icon.svg';
+import { iconArt } from './lib/appIcons';
 import { canEndDay, currentDate, dayForDate, dayNumber, findSeason, reopenableDate, seasonLabel } from './lib/journal';
 import { endCurrentDay, reopenEndedDay, untilDayEnds } from './components/DayTools';
 import { relativeTime, todayISO } from './lib/dates';
@@ -62,7 +62,7 @@ function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="brand">
-        <img className="brand-img" src={appIcon ?? logo} alt="" draggable={false} />
+        <img className="brand-img" src={iconArt(appIcon)} alt="" draggable={false} />
         <div className="brand-name">
           RL Journal NewPath
           <small>TRAIN · PLAY · TRACK</small>

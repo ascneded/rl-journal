@@ -58,6 +58,7 @@ import { PlaceButton } from '../components/TrainingPlace';
 import { fmtMinutes, uid } from '../lib/format';
 import { allSeasonTexts } from '../lib/textExport';
 import { clampOverlayScale, OVERLAY_SCALE_MAX, OVERLAY_SCALE_MIN, type Measure, type Section } from '../../shared/model';
+import { buttonLabel } from '../../shared/pad';
 
 function countEntries(data: ReturnType<typeof useStore.getState>['data'], pred: (activityId: string) => boolean) {
   let n = 0;
@@ -678,6 +679,7 @@ export function SettingsPage() {
   }, [askedTab]);
   const [version, setVersion] = useState('');
   const isLinux = window.rlj.platform === 'linux';
+  const [padGo, padClose] = [0, 1].map((b) => buttonLabel(b, settings.padStyle ?? 'xbox'));
   const [folder, setFolder] = useState('');
   const [awaySupported, setAwaySupported] = useState<boolean | null>(null);
   useEffect(() => {
@@ -955,6 +957,24 @@ export function SettingsPage() {
                   other={otherShortcuts(settings, 'timerSkipHotkey')}
                 />
               </div>
+              <div className="row between" style={{ padding: '10px 0', alignItems: 'flex-start' }}>
+                <div style={{ paddingRight: 16 }}>
+                  <div style={{ fontWeight: 500 }}>Routines over the game</div>
+                  <div className="muted small">
+                    Opens your routines on top of Rocket League: start one, or resume one that isn't finished, and you're back in the game with its timer running. Only while Rocket League is open.
+                    Works in {isLinux ? 'Borderless and Fullscreen' : 'Borderless or Windowed mode'}.{' '}
+                    <button className="crumb-btn" onClick={() => void window.rlj.routinesToggle()}>
+                      Open it now
+                    </button>
+                  </div>
+                </div>
+                <ShortcutInput
+                  value={settings.routineHotkey}
+                  defaultValue={DEFAULT_SETTINGS.routineHotkey}
+                  onChange={(v) => set('routineHotkey', v)}
+                  other={otherShortcuts(settings, 'routineHotkey')}
+                />
+              </div>
               <Toggle
                 title="Pause while you're out of Rocket League"
                 desc={
@@ -980,15 +1000,16 @@ export function SettingsPage() {
             </div>
             <div className="card">
               <div className="muted small" style={{ marginBottom: 4 }}>
-                Pause, finish and skip with your controller, also in game. Click a button below, then hold the buttons you want together and let go.
+                Pause, finish, skip and open your routines with your controller, also in game. Click a button below, then hold the buttons you want together and let go.
                 Rocket League gets the same presses, so pick buttons you don't use in game, or a combo (e.g. the PS / touchpad button, or two stick clicks).
                 {isLinux && ' The extra buttons of a GameSir Tarantula 8K (C1–C4, T1–T3, L4, R4, Share) work too.'}
               </div>
               {(
                 [
-                  ['pause', 'padPause', 'Pause / resume', 'Also answers yes when the overlay asks something.'],
-                  ['finish', 'padFinish', 'Done', 'Stops the timer and logs the time so far. Also answers no on the overlay.'],
+                  ['pause', 'padPause', 'Pause / resume', 'Hold it to answer yes when the overlay asks something.'],
+                  ['finish', 'padFinish', 'Done', 'Stops the timer and logs the time so far. Hold it to answer no on the overlay.'],
                   ['skip', 'padSkip', 'Skip', 'Skips the routine item you’re on for now.'],
+                  ['routines', 'padRoutines', 'Open routines', `Your routines over the game: move with the D-pad or the left stick, ${padGo} starts or resumes one, ${padClose} closes. Rocket League may react to those buttons too, so open it when you’re not in a match.`],
                 ] as const
               ).map(([action, key, title, desc]) => (
                 <div key={action} className="row between" style={{ padding: '10px 0', alignItems: 'flex-start' }}>

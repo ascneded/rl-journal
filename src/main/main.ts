@@ -26,10 +26,12 @@ import { LEADERBOARD, leaderboardOn } from '../shared/leaderboard';
 import { validSeasons } from '../shared/rlSeasons';
 import { MapService } from './maps/mapService';
 import { legacyDirs, readLegacySettings } from './maps/legacy';
-import { MapPicker } from './mapPicker';
-import type { MapLoadSource, MapsConfig } from '../shared/maps';
+import { GamePicker, SEARCH_KEYS } from './gamePicker';
+import { NAV_KEYS, type MapLoadSource, type MapsConfig } from '../shared/maps';
+import type { RoutinePickerState } from '../shared/routinePicker';
 import type { OverlayPrompt } from '../shared/prompt';
-import { clearCustomIcon, customIconDataUrl, hasCustomIcon, iconImage, iconPath, setCustomIcon, syncShortcutIcons } from './appIcon';
+import { chooseIcon, iconChoice, iconImage, iconPath, iconState, refreshShortcutIcons, setCustomIcon } from './appIcon';
+import { isIconChoice } from '../shared/icons';
 
 const isDev = !!process.env.VITE_DEV_SERVER_URL;
 const isWin = process.platform === 'win32';
@@ -127,6 +129,7 @@ const live = new LiveGameClient({
     const now = s.state === 'connected' ? (s.inMatch ? `playlist ${s.playlistId ?? '?'}` : 'in the menus') : s.state;
     if (now !== lastLive && now !== 'playlist ?') log('game connection:', now);
     if (now !== 'playlist ?') lastLive = now;
+    void checkGameAround();
     overlay.update();
   },
   onPlayers: (p) => send('live:players', p),
@@ -247,8 +250,7 @@ function syncHotkey() {
 /** A controller shortcut (the app window reads the controllers and sends what was pressed). */
 function padCommand(action: PadAction) {
   if (hotkeysSuspended) return;
-  // While the overlay asks something, pause = yes and done = no (like the keyboard shortcuts).
-  if (overlay.asks() && action !== 'skip') return answerPrompt(action === 'pause', 'controller');
+  if (action === 'routines') return toggleRoutines('controller');
   const t = timer.get();
   if (!t) return;
   if (action === 'skip') return void skipCommand('controller');
@@ -311,7 +313,7 @@ function syncAwayWatch() {
     foregroundReader?.rest?.();
   }
 }
-/** In the game or somewhere else (null = can't tell). The map picker is part of being in game. */
+/** In the game or somewhere else (null = can't tell). The pickers over the game are part of being in game. */
 function whereNow(): Where | null {
   let fg: Foreground | null = null;
   try {
@@ -320,8 +322,11 @@ function whereNow(): Where | null {
     if (!awayFailed) log('game focus check failed', String(err));
     awayFailed = true;
   }
-  return fg === null ? null : fg === 'game' || (fg === 'self' && picker.isOpen()) ? 'game' : 'away';
+  // (Just closed: the game gets the focus back in a moment.)
+  const picking = picker.isOpen() || routinePicker.isOpen() || Date.now() - pickerClosedAt < 800;
+  return fg === null ? null : fg === 'game' || (fg === 'self' && picking) ? 'game' : 'away';
 }
+let pickerClosedAt = 0;
 let fullscreenReader: (() => boolean) | null | undefined;
 /** How the game is on the screen, for the overlay (only Windows can tell, and only there it matters). */
 function gameScreen(): GameScreen {
@@ -381,10 +386,49 @@ function syncMapHotkey() {
   if (!hotkeysSuspended) maps.setHotkey(mapHotkey, !want || registeredMapHotkey === want);
 }
 
+// 1.64: the routines over the game, opened with a shortcut or the controller. Both work only while Rocket League is open, so
+// the key stays free the rest of the time.
+let routineConfig = { hotkey: '', pad: false };
+let registeredRoutineHotkey = '';
+let gameAround = false;
+let aroundChecks = 0;
+let routinesAt = 0;
+/** What's in the list; null until the app window has filled it in. */
+let routineState: RoutinePickerState | null = null;
+function syncRoutineHotkey() {
+  const taken = [timerHotkey, finishHotkey, skipHotkey, overlayHotkey, mapHotkey].includes(routineConfig.hotkey);
+  const want = !hotkeysSuspended && !taken && (gameAround || routinePicker.isOpen()) ? routineConfig.hotkey : '';
+  registeredRoutineHotkey = registerKey(want, registeredRoutineHotkey, () => toggleRoutines('hotkey'));
+}
+function toggleRoutines(source: TimerSource) {
+  // A key held down repeats: one press opens or closes it once.
+  const now = Date.now();
+  const repeat = now - routinesAt < 300;
+  routinesAt = now;
+  if (repeat) return;
+  log('routine picker', { source });
+  routinePicker.toggle();
+}
+/** Is Rocket League open? Asked only when it matters: a shortcut for the routines is set. */
+async function checkGameAround() {
+  let around = false;
+  if (routineConfig.hotkey || routineConfig.pad) {
+    if (live.getStatus().state === 'connected') around = true;
+    // Windows: seeing it in front is enough, and costs nothing. Looking through all programs is for when it was there before.
+    else if (isWin && readForeground()) around = whereNow() === 'game' || (gameAround && (await rocketLeagueRunning()));
+    else around = aroundChecks++ % 4 === 0 ? await rocketLeagueRunning() : gameAround;
+  }
+  if (around === gameAround) return;
+  gameAround = around;
+  send('game:around', around);
+  syncRoutineHotkey();
+}
+setInterval(() => void checkGameAround(), 3000).unref();
+
 /** Can this shortcut be used? Tries it for a moment (another app may already own it). */
 function checkHotkey(accel: string): 'ok' | 'taken' | 'invalid' {
   if (!accel) return 'ok';
-  if ([registeredHotkey, registeredFinish, registeredSkip, registeredOverlay, registeredMapHotkey].includes(accel)) return 'ok';
+  if ([registeredHotkey, registeredFinish, registeredSkip, registeredOverlay, registeredMapHotkey, registeredRoutineHotkey].includes(accel)) return 'ok';
   try {
     if (!globalShortcut.register(accel, () => undefined)) return 'taken';
     globalShortcut.unregister(accel);
@@ -459,7 +503,6 @@ const overlay = new OverlayManager({
   gameConnected: () => live.getStatus().state === 'connected',
   getTimer: () => timer.get(),
   gameScreen,
-  onWaiting: (waiting) => send('overlay:waiting', waiting),
   onClosed: (closed) => {
     send('overlay:closed', closed);
     // A question isn't answered with the shortcuts while the overlay that shows it is closed.
@@ -502,7 +545,10 @@ const maps = new MapService({
   },
 });
 
-const picker = new MapPicker({
+const picker = new GamePicker({
+  name: 'map picker',
+  title: 'RL Journal NewPath maps',
+  keys: SEARCH_KEYS,
   preload: path.join(__dirname, 'preload.js'),
   icon: iconPath(),
   load: (w) => {
@@ -513,10 +559,36 @@ const picker = new MapPicker({
   keepGameFocus: onX11(),
   log,
   onToggle: (open) => {
+    if (open) routinePicker.hide();
+    else pickerClosedAt = Date.now();
     overlay.update();
     if (open) void maps.refreshStatus();
   },
 });
+
+const routinePicker = new GamePicker({
+  name: 'routine picker',
+  title: 'RL Journal NewPath routines',
+  keys: NAV_KEYS,
+  preload: path.join(__dirname, 'preload.js'),
+  icon: iconPath(),
+  load: (w) => {
+    if (isDev) w.loadURL(new URL('routines.html', process.env.VITE_DEV_SERVER_URL!).toString());
+    else w.loadFile(path.join(__dirname, '..', 'dist', 'routines.html'));
+  },
+  positionFile: path.join(app.getPath('userData'), 'routine-picker.json'),
+  keepGameFocus: onX11(),
+  log,
+  onToggle: (open) => {
+    if (open) picker.hide();
+    else pickerClosedAt = Date.now();
+    if (open) routineState = null;
+    // The app window fills it in, reads the controller for it and starts what's picked.
+    send('routines:open', open);
+    syncRoutineHotkey();
+  },
+});
+const pickers = [picker, routinePicker];
 
 let detectedInstall: Promise<string | null> | null = null;
 let configuring: Promise<void> = Promise.resolve();
@@ -588,10 +660,22 @@ function registerMapsIpc() {
   });
   ipcMain.handle('maps:legacy', () => (legacy ? readLegacySettings(legacy.config) : null));
   ipcMain.handle('picker:toggle', () => picker.toggle());
-  ipcMain.handle('picker:hide', () => picker.hide());
-  ipcMain.on('picker:drag', (_e, phase: unknown) => {
-    if (phase === 'start' || phase === 'move' || phase === 'end') picker.drag(phase);
+  ipcMain.handle('picker:hide', (e) => pickers.find((p) => p.owns(e.sender))?.hide());
+  ipcMain.on('picker:drag', (e, phase: unknown) => {
+    if (phase === 'start' || phase === 'move' || phase === 'end') pickers.find((p) => p.owns(e.sender))?.drag(phase);
   });
+  ipcMain.handle('routines:get', () => routineState);
+  ipcMain.on('routines:state', (_e, s: RoutinePickerState) => {
+    if (!s || !Array.isArray(s.rows)) return;
+    routineState = s;
+    routinePicker.send('routines:state', s);
+  });
+  ipcMain.on('routines:go', (_e, id: unknown) => send('routines:go', str(id)));
+  ipcMain.on('routines:key', (_e, key: unknown) => {
+    if ((NAV_KEYS as readonly unknown[]).includes(key)) routinePicker.key(key as string);
+  });
+  ipcMain.handle('routines:toggle', () => toggleRoutines('app'));
+  ipcMain.handle('routines:hide', () => routinePicker.hide());
   ipcMain.handle('overlay:set-prompt', (_e, p: OverlayPrompt | null) => setPrompt(p && typeof p === 'object' && typeof p.id === 'string' ? p : null));
   ipcMain.handle('overlay:prompt-press', (_e, yes: boolean) => answerPrompt(yes === true, 'overlay'));
 }
@@ -826,6 +910,7 @@ function registerIpc() {
   ipcMain.on('games:log', (_e, what: string, info: unknown) => log('journal:', what, info));
   ipcMain.handle('live:ready', () => {
     rendererReady = true;
+    send('game:around', gameAround);
     const queued = pendingMatches.splice(0);
     for (const m of queued) send('live:match', m);
     for (const c of pendingTimerCompletions.splice(0)) send('timer:complete', c);
@@ -892,6 +977,9 @@ function registerIpc() {
     overlay.setRestart(s.timerRestart === true);
     overlay.configure(s.timerOverlay !== false, s.overlayPosition ?? 'top-center', s.overlayScale ?? 100);
     configureMaps(s.maps);
+    routineConfig = { hotkey: typeof s.routines?.hotkey === 'string' ? s.routines.hotkey : '', pad: s.routines?.pad === true };
+    syncRoutineHotkey();
+    void checkGameAround();
     const dir = typeof s.statsApiDir === 'string' ? s.statsApiDir : '';
     if (dir !== statsApiDir) {
       statsApiDir = dir;
@@ -908,24 +996,22 @@ function registerIpc() {
     else void setLinuxAutostart(!!s.startWithWindows);
   });
 
-  // The app icon: a picture the user picked (already a square PNG), or back to the built-in one.
+  // The app icon: one of the app's own, or a picture the user picked (already a square PNG).
   const applyIcon = () => {
     if (win && !win.isDestroyed()) win.setIcon(iconImage());
     tray?.setImage(iconImage(traySize));
-    syncShortcutIcons();
-    void integrateAppImage(iconPath());
-  if (hasCustomIcon()) setTimeout(syncShortcutIcons, 3000);
+    void integrateAppImage(iconPath(), iconChoice());
   };
-  ipcMain.handle('icon:get', () => customIconDataUrl());
+  ipcMain.handle('icon:get', () => iconState());
+  ipcMain.handle('icon:choose', async (_e, choice: unknown) => {
+    if (!isIconChoice(choice) || !(await chooseIcon(choice))) return null;
+    applyIcon();
+    return iconState();
+  });
   ipcMain.handle('icon:set', async (_e, dataUrl: string) => {
     if (!(await setCustomIcon(dataUrl))) return null;
     applyIcon();
-    return customIconDataUrl();
-  });
-  ipcMain.handle('icon:reset', async () => {
-    await clearCustomIcon();
-    applyIcon();
-    return null;
+    return iconState();
   });
   // Windows: the window buttons' area follows the app's colors.
   ipcMain.handle('app:titlebar', (_e, c: { color?: string; symbolColor?: string }) => {
@@ -969,6 +1055,7 @@ function registerIpc() {
   ipcMain.on('pad:press', (_e, action: unknown) => {
     if (PAD_ACTIONS.includes(action as PadAction)) padCommand(action as PadAction);
   });
+  ipcMain.on('pad:answer', (_e, yes: unknown) => overlay.asks() && !hotkeysSuspended && answerPrompt(yes === true, 'controller'));
   ipcMain.on('pad:extra', (_e, on: unknown) => (on === true ? padExtraReader()?.start() : padExtra?.stop()));
   ipcMain.on('pad:xbox', (_e, on: unknown) => (on === true ? xboxReader()?.start() : xbox?.stop()));
   // A controller the app sees (once per controller and run), to tell from main.log what works.
@@ -981,6 +1068,7 @@ function registerIpc() {
     hotkeysSuspended = !!on;
     syncHotkey();
     syncMapHotkey();
+    syncRoutineHotkey();
   });
 
   ipcMain.handle('leaderboard:get', async () => {
@@ -1045,7 +1133,9 @@ app.whenReady().then(() => {
   const startHidden = process.argv.includes('--hidden') || relaunch === 'hidden';
   createWindow(startHidden ? 'hidden' : relaunch ?? 'show');
   if (!smokeTest) createTray();
-  void integrateAppImage(iconPath());
+  void integrateAppImage(iconPath(), iconChoice());
+  // A little later: right after an update the installer is still putting the shortcuts in place.
+  if (isWin && app.isPackaged) setTimeout(() => void refreshShortcutIcons().catch((err) => log('shortcut icons failed', String(err))), 5000);
   if (smokeTest) {
     setTimeout(() => {
       console.error('RLJ_SMOKE_TIMEOUT');
@@ -1072,6 +1162,7 @@ app.on('before-quit', (e) => {
   timer.pauseForQuit();
   overlay.destroy();
   picker.destroy();
+  routinePicker.destroy();
   globalShortcut.unregisterAll();
   if (mapsClosed === 'yes') return;
   if (mapsClosed === 'closing') return e.preventDefault(); // it quits when that's done

@@ -8,6 +8,7 @@ import { isRunning } from '../shared/timer';
 import { activityById, currentDate, ensureSyncDay, sectionById, sectionLabel } from './lib/journal';
 import { notify } from './lib/sync';
 import { ensureFreeplayActivity, freeplayActivity, FreeplayFollower, FreeplayWatch, inFreeplay, itemPlace, jobPrompt, prepare } from './lib/maps';
+import { fmtMinutes } from './lib/format';
 import { shortcutLabel } from './lib/shortcut';
 import { useStore } from './store';
 
@@ -24,12 +25,12 @@ export function showPrompt(p: OverlayPrompt | null, opts: { ttl?: number; yes?: 
   answers = opts;
   const { data } = useStore.getState();
   const { timerHotkey, timerFinishHotkey, timerOverlay, systemNotifications, padPause, padFinish, padStyle } = data.settings;
-  // The keyboard and controller shortcuts that answer ("Ctrl + Alt + P / PS: yes").
-  const either = (key: string, pad: number[]) => [key && shortcutLabel(key), pad.length && padComboLabel(pad, padStyle ?? 'xbox')].filter(Boolean).join(' / ');
+  // The keyboard and controller shortcuts that answer ("Ctrl + Alt + P / hold PS: yes").
+  const either = (key: string, pad: number[]) => [key && shortcutLabel(key), pad.length && `hold ${padComboLabel(pad, padStyle ?? 'xbox')}`].filter(Boolean).join(' / ');
   const yes = either(timerHotkey, padPause);
   const no = either(timerFinishHotkey !== timerHotkey ? timerFinishHotkey : '', padFinish);
   const keys = [yes && `${yes}: yes`, no && `${no}: no`].filter(Boolean);
-  const prompt = p?.accept ? { ...p, hint: keys.join(' · ') || undefined } : p;
+  const prompt = p?.accept ? { ...p, hint: keys.join(' · ').replace(/^h/, 'H') || undefined } : p;
   useStore.setState({ prompt });
   void window.rlj.setOverlayPrompt(prompt);
   if (!prompt) return;
@@ -108,8 +109,8 @@ function onMapsState(s: MapsState) {
 const watch = new FreeplayWatch();
 const follower = new FreeplayFollower();
 let inside = false;
-/** The overlay can't show the question over a full screen game: it waits in the app. */
-let waiting = false;
+/** The question that's up: its id, and the minutes it says. */
+let asked = { id: '', minutes: -1 };
 
 function updateInside(s: LiveStatus) {
   // Between two maps the game doesn't say yet what it is: nothing changed until it does.
@@ -126,20 +127,23 @@ export function freeplayTick(now = Date.now()) {
   const { data, timer, prompt, liveStatus, maps } = useStore.getState();
   const date = currentDate(data.settings);
   const loggable = data.seasons.some((s) => s.status === 'active' && s.startDate <= date);
-  const offer = watch.tick({ inFreeplay: inside, busy: !!timer, enabled: data.settings.freeplayOffer && loggable, waiting }, now);
-  if (offer && !prompt) {
+  const offer = watch.tick({ inFreeplay: inside, busy: !!timer, tracking: timer?.follows === 'freeplay', enabled: data.settings.freeplayOffer && loggable }, now);
+  const minutes = Math.floor(watch.elapsed(now) / 60_000);
+  // It stays until it's answered; only the time in it changes.
+  if (offer && (!prompt || (prompt.id === asked.id && minutes !== asked.minutes))) {
+    asked = { id: prompt ? asked.id : `freeplay-${now}`, minutes };
     const act = freeplayActivity(data, liveStatus, maps);
     const mapped = act?.place?.kind === 'map';
     showPrompt(
       {
-        id: `freeplay-${now}`,
+        id: asked.id,
         kind: 'freeplay',
         tone: 'ask',
         title: mapped ? `Track ${act!.name}?` : 'Track this Free Play?',
-        body: 'Counts from when you started.',
+        body: minutes > 1 ? `Counts from when you started: ${fmtMinutes(minutes)} so far.` : 'Counts from when you started.',
         accept: 'Track it',
       },
-      { yes: () => void trackFreeplay(), no: () => watch.answer() },
+      { yes: () => void trackFreeplay(), no: () => watch.answered(Date.now()) },
     );
   } else if (!offer && prompt?.kind === 'freeplay') showPrompt(null);
 
@@ -152,7 +156,7 @@ export function freeplayTick(now = Date.now()) {
 /** Start a stopwatch for the Free Play that's going on, counting from when it began. */
 async function trackFreeplay() {
   const elapsedMs = watch.elapsed(Date.now());
-  watch.answer();
+  watch.answered(Date.now());
   const { mutate, toast, liveStatus, maps, timer } = useStore.getState();
   if (timer) return;
   let ref = { activityId: '', seasonId: '', dayId: '', date: '' };
@@ -213,7 +217,6 @@ export function startMaps() {
   window.rlj.onOverlayAnswer(({ id, yes }) => {
     if (useStore.getState().prompt?.id === id) answerPrompt(yes);
   });
-  window.rlj.onOverlayWaiting((w) => (waiting = w));
   updateInside(useStore.getState().liveStatus);
   useStore.subscribe((s, prev) => {
     if (s.liveStatus !== prev.liveStatus) updateInside(s.liveStatus);

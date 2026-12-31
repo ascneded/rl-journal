@@ -127,6 +127,7 @@ const SHORTCUTS = [
   ['timerSkipHotkey', 'skip'],
   ['overlayHotkey', 'close overlay'],
   ['mapHotkey', 'map picker'],
+  ['routineHotkey', 'routines'],
 ] as const;
 
 /** Every other shortcut of the app, for `other`. */

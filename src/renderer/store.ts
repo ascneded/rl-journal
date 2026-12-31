@@ -4,6 +4,7 @@ import { EMPTY_MAPS, type MapsState } from '../shared/maps';
 import type { OverlayPrompt } from '../shared/prompt';
 import type { LbMvpWin, LbStatus, LbWeekWin } from '../shared/leaderboard';
 import type { TimerState } from '../shared/timer';
+import { DEFAULT_ICON, type AppIconState } from '../shared/icons';
 import { createDefaultData, normalizeData } from './lib/journal';
 import { setTimeFormat, uid } from './lib/format';
 import { keepRemovedGames, type MissingGame } from './lib/missing';
@@ -79,8 +80,8 @@ interface State {
   mvpWins: { won: LbMvpWin[]; total: number } | null;
   /** 1.57: the same for the MVP of the week. */
   weekWins: { won: LbWeekWin[]; total: number } | null;
-  /** The custom app icon (data URL), or null for the built-in one. */
-  appIcon: string | null;
+  /** The app icon in use (Settings → Appearance). */
+  appIcon: AppIconState;
   navigate: (v: View, opts?: { replace?: boolean }) => void;
   back: () => void;
   mutate: (fn: (draft: AppData) => void) => void;
@@ -140,7 +141,7 @@ export const useStore = create<State>((set, get) => ({
   titleQueue: [],
   mvpWins: null,
   weekWins: null,
-  appIcon: null,
+  appIcon: { choice: DEFAULT_ICON, custom: null },
   navigate: (v, opts) =>
     set((s) => ({
       view: v,
@@ -192,7 +193,7 @@ export async function loadInitialData() {
   useStore.setState({ data, loaded: true });
   window.rlj
     .iconGet?.()
-    .then((appIcon) => useStore.setState({ appIcon }))
+    .then((appIcon) => appIcon && useStore.setState({ appIcon }))
     .catch(() => undefined);
 }
 

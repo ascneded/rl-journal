@@ -61,6 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
   padPause: [],
   padFinish: [],
   padSkip: [],
+  padRoutines: [],
   timerPauseAway: true,
   timerRestart: false,
   timerSound: true,
@@ -68,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
   trainingMaps: 'load',
   mapsDir: '',
   mapHotkey: 'F3',
+  routineHotkey: 'F4',
   mapRestoreOnExit: true,
   mapSort: 'name',
   mapFavorites: [],
@@ -228,6 +230,13 @@ export function normalizeData(raw: any): AppData {
   data.settings.padPause = cleanCombo(data.settings.padPause);
   data.settings.padFinish = cleanCombo(data.settings.padFinish);
   data.settings.padSkip = cleanCombo(data.settings.padSkip);
+  data.settings.padRoutines = cleanCombo(data.settings.padRoutines);
+  if (typeof (raw.settings as any)?.routineHotkey !== 'string') {
+    // New in 1.64: not the key one of the user's own shortcuts already has.
+    const { timerHotkey, timerFinishHotkey, timerSkipHotkey, overlayHotkey, mapHotkey } = data.settings;
+    const free = ![timerHotkey, timerFinishHotkey, timerSkipHotkey, overlayHotkey, mapHotkey].includes(DEFAULT_SETTINGS.routineHotkey);
+    data.settings.routineHotkey = free ? DEFAULT_SETTINGS.routineHotkey : '';
+  }
   // The friend's app (same data folder) has its own switch for the pause while out of the game.
   if ((raw.settings as any)?.timerAutoPause === false) data.settings.timerPauseAway = false;
   delete (data.settings as any).timerAutoPause;

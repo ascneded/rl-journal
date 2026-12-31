@@ -1,6 +1,7 @@
 // The in-game map picker (F3): search, pick with the arrows, Enter loads the map into Underpass.
 import { EMPTY_MAPS, fmtSize, OPEN_UNDERPASS, searchMaps, sortMaps, type MapItem, type MapSort, type MapsState } from '../shared/maps';
 import { hueOf } from './lib/maps';
+import { dragByHeader, el } from './lib/pickerPage';
 
 const $ = (id: string) => document.getElementById(id)!;
 const search = $('search') as HTMLInputElement;
@@ -24,13 +25,6 @@ function render() {
       : [el('div', 'empty', state.maps.length ? 'No map with that name.' : state.dirOk ? 'No maps in your maps folder yet. Add some on the Maps page of RL Journal NewPath.' : 'Choose your maps folder on the Maps page of RL Journal NewPath first.')]),
   );
   renderStatus();
-}
-
-function el(tag: string, cls: string, text = '') {
-  const e = document.createElement(tag);
-  e.className = cls;
-  if (text) e.textContent = text;
-  return e;
 }
 
 function row(m: MapItem) {
@@ -140,26 +134,7 @@ window.rlj.onPickerKey((k) => {
   else move({ Up: -1, Down: 1, PageUp: -6, PageDown: 6, Home: -1e6, End: 1e6 }[k]);
 });
 
-let dragging = false;
-let dragFrame = 0;
-document.querySelector('header')!.addEventListener('mousedown', (e) => {
-  if (!keepGameFocus || e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
-  e.preventDefault();
-  dragging = true;
-  window.rlj.pickerDrag('start');
-});
-window.addEventListener('mousemove', () => {
-  if (!dragging || dragFrame) return;
-  dragFrame = requestAnimationFrame(() => {
-    dragFrame = 0;
-    if (dragging) window.rlj.pickerDrag('move');
-  });
-});
-window.addEventListener('mouseup', () => {
-  if (!dragging) return;
-  dragging = false;
-  window.rlj.pickerDrag('end');
-});
+dragByHeader(() => keepGameFocus);
 search.addEventListener('input', render);
 $('load').addEventListener('click', () => void load());
 $('close').addEventListener('click', () => void window.rlj.pickerHide());

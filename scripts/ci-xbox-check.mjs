@@ -1,9 +1,11 @@
 // CI (Windows): the shortcuts of an Xbox-type controller while another window is in front, like in the game. The
 // controller is a pretend one (ci-virtual-xbox.cjs, a real driver), the app is the real one. A named pipe stands in for
 // the Tarantula's USB channel with the extra buttons (RLJ_FAKE_PAD).
+// 1.64: and the routines over a stand-in game (a window of a program called RocketLeague.exe), opened, moved in and started
+// with the controller, and with F4 and the keyboard. The game has to be in front again after each.
 // Usage: node scripts/ci-xbox-check.mjs <app.exe> <folder for screenshots> [more arguments for the app]
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
@@ -18,13 +20,18 @@ const findWindow = user32.func('intptr __stdcall FindWindowW(intptr cls, str16 t
 const setPos = user32.func('int __stdcall SetWindowPos(intptr hwnd, intptr after, int x, int y, int w, int h, uint32 flags)');
 const setCursor = user32.func('int __stdcall SetCursorPos(int x, int y)');
 const mouse = user32.func('void __stdcall mouse_event(uint32 flags, uint32 x, uint32 y, uint32 data, uintptr extra)');
+const keyboard = user32.func('void __stdcall keybd_event(uint8 key, uint8 scan, uint32 flags, uintptr extra)');
 const foreground = user32.func('intptr __stdcall GetForegroundWindow()');
 const [exe, shots, ...args] = process.argv.slice(2);
 const port = 9378;
 const pipe = `\\\\.\\pipe\\rlj-ci-pad-${process.pid}`;
 const profile = mkdtempSync(join(tmpdir(), 'rlj-xbox-'));
 mkdirSync(shots, { recursive: true });
-execFileSync(process.execPath, [new URL('./ci-freeplay-seed.mjs', import.meta.url).pathname.slice(1), profile]);
+execFileSync(process.execPath, [new URL('./ci-freeplay-seed.mjs', import.meta.url).pathname.slice(1), profile, 'routines']);
+// (This check records its own shortcuts.)
+const journal = JSON.parse(readFileSync(join(profile, 'journal.json'), 'utf8'));
+Object.assign(journal.settings, { padPause: [], padFinish: [], padRoutines: [] });
+writeFileSync(join(profile, 'journal.json'), JSON.stringify(journal));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = () => {
@@ -100,13 +107,17 @@ const pad = plugIn();
 await pad.set();
 const app = spawn(exe, [...args, `--remote-debugging-port=${port}`], { env: { ...process.env, RLJ_USER_DATA: profile, RLJ_FAKE_PAD: pipe }, stdio: 'ignore' });
 // The other window. Opened first: that can take half a minute on GitHub's machine.
-const front = spawn('powershell', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form; $f.Text = 'In front'; [void]$f.ShowDialog()"], { stdio: 'ignore' });
+const form = (program, title) => spawn(program, ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form; $f.Text = '${title}'; [void]$f.ShowDialog()`], { stdio: 'ignore' });
+const front = form('powershell', 'In front');
+const gameExe = join(profile, 'RocketLeague.exe');
+copyFileSync(join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), gameExe);
+let game;
 let ws;
 let failed = false;
 try {
   const page = await until('the app did not start', async () => {
     const list = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json(), () => []);
-    return list.find((t) => t.type === 'page' && !/overlay|devtools|picker/.test(t.url));
+    return list.find((t) => t.type === 'page' && !/overlay|devtools|picker|routines|maps/.test(t.url));
   }, 60_000);
   ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((r) => ws.once('open', r));
@@ -186,6 +197,67 @@ try {
   if (toggles(true) !== 2) throw new Error("C1 didn't pause the timer");
   if (unexpected.length) throw new Error(`the app sent something else to the controller: ${unexpected[0]}`);
   await js("window.rlj.timerControl('cancel')");
+
+  // The routines over the game.
+  await record(3);
+  await press(['rb']);
+  await shows('Saved: RB.');
+  await js("[...document.querySelectorAll('.shortcut-key')].pop().scrollIntoView({ block: 'center' })");
+  await shot('xbox-2-routines-setting');
+  await press(['rb']);
+  if (count('routine picker')) throw new Error('RB opened the routines without the game');
+  game = form(gameExe, 'Stand-in game');
+  await bringForward('Stand-in game');
+  const gameWindow = findWindow(0, 'Stand-in game');
+  const back = (after) => until(`the game isn't in front after ${after}`, () => foreground() === gameWindow, 5000);
+  const opened = (n) => until(`the routines didn't open (${n})`, () => count('routine picker opened') === n, 5000);
+  const closed = (n) => until(`the routines didn't close (${n})`, () => count('routine picker closed') === n, 5000);
+  const tap = async (key) => {
+    keyboard(key, 0, 0, 0);
+    await sleep(60);
+    keyboard(key, 0, 2, 0);
+    await sleep(500);
+  };
+  await sleep(4000); // the app looks for the game every 3 s
+  await press(['rb']);
+  await opened(1);
+  await sleep(1500);
+  console.log('routines open, in front:', describe(foreground()));
+  desktop('xbox-3-routines');
+  if (!visible(findWindow(0, 'RL Journal NewPath routines'))) throw new Error('the routines are not on the screen');
+  await press(['down']);
+  await press(['a']);
+  await until("D-pad down and A didn't start the second routine", () => count('"mode":"down","minutes":20'), 5000);
+  await closed(1);
+  await back('starting a routine');
+  await sleep(1200);
+  desktop('xbox-4-started');
+  if ((await js('window.rlj.timerGet()')).startedAt === null) throw new Error("the routine's timer doesn't run");
+  if (count('timer paused {"source":"away"}')) throw new Error('the timer paused while the routines closed');
+
+  const app = (running) => count(`timer toggle {"source":"app","running":${running}}`);
+  await js("window.rlj.timerControl('pause')");
+  await tap(0x73); // F4
+  await opened(2);
+  await sleep(700);
+  console.log('opened with F4, in front:', describe(foreground()));
+  await tap(0x0d); // Enter
+  await until("Enter didn't resume the paused timer", () => app(false) === 1, 5000);
+  await closed(2);
+  await back('resuming with the keyboard');
+  await tap(0x73);
+  await opened(3);
+  await sleep(700);
+  await tap(0x1b); // Esc
+  await closed(3);
+  await back('Esc');
+  await press(['rb']);
+  await opened(4);
+  await press(['rb']);
+  await closed(4);
+  await back('closing with the controller');
+  if (count('timer started') !== 3) throw new Error('resuming started another timer');
+  await js("window.rlj.timerControl('cancel')");
   console.log('XBOX_CHECK_OK');
 } catch (e) {
   failed = true;
@@ -196,6 +268,7 @@ try {
   console.log('---- main.log');
   console.log(log());
   front.kill();
+  game?.kill();
   ws?.close();
   app.kill();
   try {

@@ -1,27 +1,25 @@
 // Training routines: saved lists of trainings (a time, an amount or a stopwatch each), started on a day and ticked off.
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Copy, ListChecks, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Copy, ListChecks, Pencil, Play, Plus, Timer, Trash2, X } from 'lucide-react';
 import { useStore } from '../store';
 import { confirmDialog, EmptyState, Field, Modal, NumberInput } from '../components/ui';
 import {
   activityById,
   createRoutine,
-  currentDate,
-  dayForDate,
   findOrCreateActivity,
-  findSeason,
   fmtItemPlan,
   itemKind,
   routineLengthLabel,
+  routineProgress,
   sectionActivities,
   sectionLabel,
   sectionById,
   sortedSections,
-  startRoutineOnDay,
   tidyItem,
 } from '../lib/journal';
 import { uid } from '../lib/format';
-import { afterRoutineAdded } from '../lib/routineTimer';
+import { resumeLabel, resumeRoutine, routineRunning, startRoutineToday, todayOf, unfinishedRoutine } from '../lib/routineGo';
+import { shortcutLabel } from '../lib/shortcut';
 import { ItemPlaceButton, PlaceChip } from '../components/TrainingPlace';
 import { itemPlace } from '../lib/maps';
 import type { ItemPlace, Routine, RoutineItem, RoutineItemKind } from '../../shared/model';
@@ -49,21 +47,22 @@ export function RoutinesPage() {
   const navigate = useStore((s) => s.navigate);
   const toast = useStore((s) => s.toast);
   const [editing, setEditing] = useState<Routine | 'new' | null>(null);
-  const today = dayForDate(data, currentDate(data.settings));
+  const timer = useStore((s) => s.timer);
+  const today = todayOf(data);
 
   const startToday = async (r: Routine, runNow: boolean) => {
     if (!today) {
       toast({ kind: 'info', title: 'No season covers today', body: 'Add a season first (Seasons → New season).' });
       return;
     }
-    let dayRoutineId = '';
-    mutate((d) => {
-      const day = findSeason(d, today.season.id)?.days.find((x) => x.id === today.day.id);
-      if (!day) return;
-      dayRoutineId = startRoutineOnDay(day, r).id;
-    });
     navigate({ name: 'day', seasonId: today.season.id, dayId: today.day.id });
-    if (dayRoutineId) await afterRoutineAdded({ seasonId: today.season.id, dayId: today.day.id, dayRoutineId }, runNow);
+    await startRoutineToday(r.id, runNow);
+  };
+
+  const resume = async (dayRoutineId: string) => {
+    if (!today) return;
+    navigate({ name: 'day', seasonId: today.season.id, dayId: today.day.id });
+    await resumeRoutine({ seasonId: today.season.id, dayId: today.day.id, dayRoutineId });
   };
 
   const remove = async (r: Routine) => {
@@ -87,6 +86,24 @@ export function RoutinesPage() {
         <div>
           <h1>Routines</h1>
           <div className="subtitle">Save the trainings you do: for how long, how many, or timed with a stopwatch. Start a routine on any day and just work through the list.</div>
+          {data.routines.length > 0 && (
+            <div className="muted small" style={{ marginTop: 6 }}>
+              {data.settings.routineHotkey ? (
+                <>
+                  In Rocket League, <b>{shortcutLabel(data.settings.routineHotkey)}</b> opens them over the game.{' '}
+                </>
+              ) : (
+                'You can also open them over the game with a shortcut. '
+              )}
+              <button className="crumb-btn" onClick={() => void window.rlj.routinesToggle()}>
+                Try it now
+              </button>
+              {' · '}
+              <button className="crumb-btn" onClick={() => navigate({ name: 'settings', tab: 'timer' })}>
+                Shortcuts
+              </button>
+            </div>
+          )}
         </div>
         <div className="actions">
           <button className="btn primary" onClick={() => setEditing('new')}>
@@ -108,7 +125,11 @@ export function RoutinesPage() {
         />
       ) : (
         <div className="grid routine-grid">
-          {data.routines.map((r) => (
+          {data.routines.map((r) => {
+            const halfway = unfinishedRoutine(today?.day, r.id);
+            const p = halfway && today ? routineProgress(today.day, halfway) : null;
+            const doneToday = !halfway && !!today?.day.routines?.some((x) => x.routineId === r.id);
+            return (
             <div key={r.id} className="card routine-saved">
               <div className="row between" style={{ marginBottom: 8, gap: 8 }}>
                 <b className="ellipsis" style={{ fontSize: 16 }}>{r.name}</b>
@@ -127,6 +148,11 @@ export function RoutinesPage() {
               <div className="muted small" style={{ marginBottom: 10 }}>
                 {r.items.length} item{r.items.length === 1 ? '' : 's'}
                 {routineLengthLabel(r.items) ? ` · ${routineLengthLabel(r.items)}` : ''}
+                {doneToday && (
+                  <span className="up" style={{ marginLeft: 8, fontWeight: 600 }}>
+                    <Check size={12} style={{ verticalAlign: -1 }} /> Done today
+                  </span>
+                )}
               </div>
               <div className="routine-list">
                 {r.items.map((i, n) => {
@@ -146,16 +172,37 @@ export function RoutinesPage() {
                   );
                 })}
               </div>
-              <div className="row" style={{ gap: 8, marginTop: 14 }}>
-                <button className="btn small primary" disabled={!r.items.length} onClick={() => startToday(r, true)} title="Add it to today and start the first timer">
-                  <Play size={14} /> Start today
-                </button>
-                <button className="btn small" disabled={!r.items.length} onClick={() => startToday(r, false)} title="Add it to today as a checklist">
-                  Add to today
-                </button>
-              </div>
+              {halfway && today && p ? (
+                <div className="routine-resume">
+                  <div className="row between tiny muted" style={{ gap: 10 }}>
+                    <span className="ellipsis">
+                      {routineRunning(halfway, timer) ? 'Now' : 'Next'}: {resumeLabel(data, today.day, halfway, timer)}
+                    </span>
+                    <span style={{ flex: 'none' }}>
+                      {p.done} of {p.total} done
+                    </span>
+                  </div>
+                  <div className="progress">
+                    <div style={{ width: `${p.total ? (p.done / p.total) * 100 : 0}%` }} />
+                  </div>
+                  <button className="btn small primary" onClick={() => void resume(halfway.id)} title="Go on with it where you were">
+                    {routineRunning(halfway, timer) ? <Timer size={14} /> : <Play size={14} />}
+                    {routineRunning(halfway, timer) ? 'Running' : 'Resume'}
+                  </button>
+                </div>
+              ) : (
+                <div className="row" style={{ gap: 8, marginTop: 14 }}>
+                  <button className="btn small primary" disabled={!r.items.length} onClick={() => startToday(r, true)} title="Add it to today and start the first timer">
+                    <Play size={14} /> Start today
+                  </button>
+                  <button className="btn small" disabled={!r.items.length} onClick={() => startToday(r, false)} title="Add it to today as a checklist">
+                    Add to today
+                  </button>
+                </div>
+              )}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

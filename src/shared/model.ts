@@ -387,6 +387,8 @@ export interface Settings {
   padPause: number[];
   padFinish: number[];
   padSkip: number[];
+  /** 1.64: opens the routines over the game. */
+  padRoutines: number[];
   /** The controller the shortcuts were recorded with (for the button names while none is connected). */
   padStyle?: 'playstation' | 'xbox' | 'other';
   /** Pause a running timer while Rocket League isn't the window in front; go on when it's back. */
@@ -407,6 +409,8 @@ export interface Settings {
   mapsInstallDir?: string;
   /** Global shortcut of the in-game map picker ('' = off). */
   mapHotkey: string;
+  /** 1.64: global shortcut that opens the routines over the game ('' = off). Only while Rocket League is open. */
+  routineHotkey: string;
   /** Put the original Underpass back when the app quits. */
   mapRestoreOnExit: boolean;
   mapSort: MapSort;
@@ -530,6 +534,8 @@ export interface MainSettings {
   /** The game was connected before (it reported who plays), so its Stats API had been turned on. */
   statsApiUsed?: boolean;
   maps: MapsConfig;
+  /** 1.64: opening the routines over the game: its shortcut ('' = none), and whether a controller shortcut is set. */
+  routines: { hotkey: string; pad: boolean };
 }
 
 export interface AppData {

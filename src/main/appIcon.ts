@@ -1,28 +1,46 @@
-// The app icon: the built-in one, or a picture the user picked in Settings → Appearance.
-// The picked picture is stored in the data folder and used for the window, the tray, notifications,
-// the Linux menu entry and (Windows) the app's own shortcuts on the desktop, Start menu and taskbar.
+// The app icon: one of the app's own (src/shared/icons.ts), or a picture the user picked in Settings → Appearance.
+// It's used for the window, the tray, notifications, the Linux menu entry and (Windows) the app's own shortcuts on the
+// desktop, Start menu and taskbar. The choice and the user's picture are stored in the data folder: the icon is needed
+// before the journal is loaded.
 import { app, nativeImage, shell, type NativeImage } from 'electron';
-import { promises as fs, existsSync, readdirSync } from 'node:fs';
+import { promises as fs, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { APP_ICONS, DEFAULT_ICON, isIconChoice, type AppIconChoice, type AppIconState, type BuiltInIcon } from '../shared/icons';
 import { log } from './log';
 
 const ICON_SIZE = 512;
 const customPng = () => path.join(app.getPath('userData'), 'app-icon.png');
+const choiceFile = () => path.join(app.getPath('userData'), 'app-icon.json');
 /** Windows shortcut icons (.ico), a new name each time so Explorer doesn't keep showing a cached one. */
 const icoName = /^app-icon-\d+\.ico$/;
 
-export function builtInIconPath(): string | undefined {
-  const candidates = [path.join(app.getAppPath(), 'assets', 'icon.png'), path.join(__dirname, '..', 'assets', 'icon.png')];
+function builtInIconPath(id: BuiltInIcon): string | undefined {
+  const png = (APP_ICONS.find((i) => i.id === id) ?? APP_ICONS[0]).png;
+  const candidates = [path.join(app.getAppPath(), 'assets', png), path.join(__dirname, '..', 'assets', png)];
   return candidates.find((p) => existsSync(p));
 }
 
-export function hasCustomIcon() {
-  return existsSync(customPng());
+let chosen: AppIconChoice | null = null;
+/** The icon in use. Before 1.64 there was no choice, only a picture of the user's own or none. */
+export function iconChoice(): AppIconChoice {
+  if (chosen === null) {
+    const own = existsSync(customPng());
+    try {
+      const saved = JSON.parse(readFileSync(choiceFile(), 'utf8'))?.icon;
+      if (isIconChoice(saved)) chosen = saved;
+    } catch {
+      /* nothing chosen yet */
+    }
+    chosen ??= own ? 'custom' : DEFAULT_ICON;
+    if (chosen === 'custom' && !own) chosen = DEFAULT_ICON;
+  }
+  return chosen;
 }
 
 /** The icon file to use right now. */
 export function iconPath(): string | undefined {
-  return hasCustomIcon() ? customPng() : builtInIconPath();
+  const choice = iconChoice();
+  return choice === 'custom' ? customPng() : builtInIconPath(choice) ?? builtInIconPath(DEFAULT_ICON);
 }
 
 export function iconImage(size?: number): NativeImage {
@@ -31,11 +49,10 @@ export function iconImage(size?: number): NativeImage {
   return size && !img.isEmpty() ? img.resize({ width: size, height: size, quality: 'best' }) : img;
 }
 
-/** The custom icon as a data URL for the app's own UI (null = the built-in icon). */
-export function customIconDataUrl(): string | null {
-  if (!hasCustomIcon()) return null;
-  const img = nativeImage.createFromPath(customPng());
-  return img.isEmpty() ? null : img.toDataURL();
+/** For the app's own UI. */
+export function iconState(): AppIconState {
+  const img = existsSync(customPng()) ? nativeImage.createFromPath(customPng()) : null;
+  return { choice: iconChoice(), custom: img && !img.isEmpty() ? img.toDataURL() : null };
 }
 
 function currentIco(): string | undefined {
@@ -72,28 +89,43 @@ function makeIco(img: NativeImage): Buffer {
   return Buffer.concat([header, ...pngs]);
 }
 
-/** Save a picked picture (a PNG data URL from the app, already square) as the app icon. */
+/** Use this icon from now on. False when it can't be (no picture of the user's own). */
+export async function chooseIcon(choice: AppIconChoice): Promise<boolean> {
+  if (choice === 'custom' && !existsSync(customPng())) return false;
+  chosen = choice;
+  writeFileSync(choiceFile(), JSON.stringify({ icon: choice }));
+  await makeShortcutIcon(true);
+  log('app icon', choice);
+  return true;
+}
+
+/** Windows shortcuts need an .ico file, except for the app's own icon: that one is in the program file. */
+async function makeShortcutIcon(renew: boolean) {
+  if (process.platform !== 'win32') return;
+  const old = currentIco();
+  const own = iconChoice() === DEFAULT_ICON;
+  if (own ? !old : old && !renew) return;
+  const fresh = own ? undefined : path.join(app.getPath('userData'), `app-icon-${Date.now()}.ico`);
+  if (fresh) await fs.writeFile(fresh, makeIco(iconImage(ICON_SIZE)));
+  syncShortcutIcons();
+  // Only now: until then the shortcuts show the old one.
+  if (old && old !== fresh) await fs.unlink(old).catch(() => undefined);
+}
+
+/** At every start: an installer can have put the shortcuts back to the program's own icon. */
+export async function refreshShortcutIcons() {
+  await makeShortcutIcon(false);
+  syncShortcutIcons();
+}
+
+/** Save a picked picture (a PNG data URL from the app, already square) and use it as the app icon. */
 export async function setCustomIcon(dataUrl: string): Promise<boolean> {
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/') || dataUrl.length > 8_000_000) return false;
   const img = nativeImage.createFromDataURL(dataUrl);
   if (img.isEmpty()) return false;
   const square = img.resize({ width: ICON_SIZE, height: ICON_SIZE, quality: 'best' });
   await fs.writeFile(customPng(), square.toPNG());
-  if (process.platform === 'win32') {
-    const old = currentIco();
-    await fs.writeFile(path.join(app.getPath('userData'), `app-icon-${Date.now()}.ico`), makeIco(square));
-    if (old) await fs.unlink(old).catch(() => undefined);
-  }
-  log('custom app icon set');
-  return true;
-}
-
-export async function clearCustomIcon() {
-  await fs.unlink(customPng()).catch(() => undefined);
-  const ico = currentIco();
-  syncShortcutIcons();
-  if (ico) await fs.unlink(ico).catch(() => undefined);
-  log('custom app icon removed');
+  return chooseIcon('custom');
 }
 
 function shortcutFiles(): string[] {
@@ -122,13 +154,13 @@ function shortcutFiles(): string[] {
 }
 
 /**
- * Windows: point the shortcuts that start this RL Journal at the custom icon (or back at the app's
+ * Windows: point the shortcuts that start this RL Journal at the chosen icon (or back at the app's
  * own icon). Only shortcuts whose target is this app's exe are touched, and only in the installed app.
  */
 export function syncShortcutIcons() {
   if (process.platform !== 'win32' || !app.isPackaged) return;
   const exe = path.resolve(process.execPath).toLowerCase();
-  const ico = hasCustomIcon() ? currentIco() : undefined;
+  const ico = iconChoice() === DEFAULT_ICON ? undefined : currentIco();
   let changed = 0;
   for (const file of shortcutFiles()) {
     try {
@@ -139,7 +171,7 @@ export function syncShortcutIcons() {
         if (icon === ico.toLowerCase()) continue;
         shell.writeShortcutLink(file, 'update', { ...link, icon: ico, iconIndex: 0 });
       } else {
-        // Back to the app's own icon, but only for shortcuts that had a custom one.
+        // Back to the app's own icon, but only for shortcuts that had another one.
         if (!icoName.test(path.basename(icon))) continue;
         shell.writeShortcutLink(file, 'update', { ...link, icon: process.execPath, iconIndex: 0 });
       }

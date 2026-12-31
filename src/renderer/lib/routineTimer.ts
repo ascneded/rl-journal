@@ -5,7 +5,6 @@ import {
   canSkipRoutineItem,
   findDayRoutine,
   findSeason,
-  fmtItemValue,
   itemKind,
   keepRoutineClock,
   nextRoutineItem,
@@ -150,9 +149,9 @@ export async function skipRoutineItemNow(ref: RoutineItemRef): Promise<boolean> 
 
 /**
  * After a routine was added to a day: say what already counted towards it (logged earlier that day)
- * and, with `runNow`, start the timer of the first item that isn't done yet.
+ * and, with `runNow`, start the timer of the first item that isn't done yet (`ask`: confirm replacing another timer).
  */
-export async function afterRoutineAdded(ref: Omit<RoutineItemRef, 'itemId'>, runNow: boolean) {
+export async function afterRoutineAdded(ref: Omit<RoutineItemRef, 'itemId'>, runNow: boolean, ask = true) {
   const { data, toast } = useStore.getState();
   const day = findSeason(data, ref.seasonId)?.days.find((d) => d.id === ref.dayId);
   const dr = day ? findDayRoutine(day, ref.dayRoutineId) : undefined;
@@ -167,12 +166,11 @@ export async function afterRoutineAdded(ref: Omit<RoutineItemRef, 'itemId'>, run
     toast({ kind: 'success', title: `${dr.name}: already done today`, body: 'Everything in it was already logged today, so it is ticked off.' });
     return;
   }
-  const name = activityById(data, next.activityId)?.name ?? 'next item';
   if (runNow) {
-    const started = await startRoutineItemTimer({ ...ref, itemId: next.id });
+    const started = await startRoutineItemTimer({ ...ref, itemId: next.id }, ask);
     if (started && already) toast({ kind: 'info', title: `${dr.name} started`, body: already });
     return;
   }
-  const hint = runNow ? `First up: ${fmtItemValue(next, states.get(next.id)?.remaining ?? 0)} ${name}. Tick it off when you're done.` : 'Tick items off as you go, or press Start to run their timers.';
+  const hint = 'Tick items off as you go, or press Resume to run their timers.';
   toast({ kind: 'success', title: `${dr.name} added to the day`, body: already ? `${already} ${hint}` : hint });
 }

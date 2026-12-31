@@ -11,7 +11,7 @@ import {
   inFreeplay,
   jobPrompt,
   OFFER_AFTER_MS,
-  OFFER_SHOWN_MS,
+  ASK_AGAIN_MS,
   placeName,
   placeOf,
   prepare,
@@ -158,26 +158,38 @@ describe('offering to track Free Play', () => {
   const on = { inFreeplay: true, busy: false, enabled: true };
   const off = { ...on, inFreeplay: false };
 
-  it('asks after a minute, once per visit', () => {
+  it('asks after a minute and waits for an answer; after a no it asks again later', () => {
     const w = new FreeplayWatch();
     expect(w.tick(on, 0)).toBe(false);
     expect(w.tick(on, OFFER_AFTER_MS - 1)).toBe(false);
     expect(w.tick(on, OFFER_AFTER_MS)).toBe(true);
     expect(w.elapsed(OFFER_AFTER_MS + 5000)).toBe(OFFER_AFTER_MS + 5000);
-    // Not answered: gone after a while, and not asked again.
-    expect(w.tick(on, OFFER_AFTER_MS + OFFER_SHOWN_MS)).toBe(false);
-    expect(w.tick(on, 600_000)).toBe(false);
-    // Back from a short break is the same visit; a longer one isn't.
-    w.tick(off, 600_000);
-    w.tick(off, 600_000 + SAME_VISIT_MS - 1);
-    w.tick(on, 610_000 + SAME_VISIT_MS);
-    expect(w.tick(on, 700_000 + SAME_VISIT_MS + OFFER_AFTER_MS)).toBe(false);
-    w.tick(off, 900_000);
-    w.tick(off, 900_000 + SAME_VISIT_MS);
-    w.tick(on, 1_000_000);
-    expect(w.tick(on, 1_000_000 + OFFER_AFTER_MS)).toBe(true);
-    w.answer();
-    expect(w.tick(on, 1_000_000 + OFFER_AFTER_MS + 1000)).toBe(false);
+    // Not answered: it stays (1.64), for as long as they're in Free Play.
+    expect(w.tick(on, 3_600_000)).toBe(true);
+    // No: quiet for 5 minutes in the same Free Play.
+    w.answered(3_600_000);
+    expect(w.tick(on, 3_600_000 + 1000)).toBe(false);
+    expect(w.tick(on, 3_600_000 + ASK_AGAIN_MS - 1)).toBe(false);
+    expect(w.tick(on, 3_600_000 + ASK_AGAIN_MS)).toBe(true);
+    // No again, then they leave and come back: a minute, like the first time.
+    w.answered(4_000_000);
+    expect(w.tick(off, 4_001_000)).toBe(false);
+    expect(w.tick(on, 4_002_000)).toBe(false);
+    expect(w.tick(on, 4_002_000 + OFFER_AFTER_MS - 1)).toBe(false);
+    expect(w.tick(on, 4_002_000 + OFFER_AFTER_MS)).toBe(true);
+    // Leaving takes the question away.
+    expect(w.tick(off, 4_100_000)).toBe(false);
+  });
+
+  it('a tracked Free Play that was stopped by hand counts as a no', () => {
+    const w = new FreeplayWatch();
+    w.tick(on, 0);
+    w.answered(60_000);
+    w.tick({ ...on, busy: true, tracking: true }, 61_000);
+    w.tick({ ...on, busy: true, tracking: true }, 600_000);
+    expect(w.tick(on, 600_000 + OFFER_AFTER_MS)).toBe(false);
+    expect(w.tick(on, 600_000 + ASK_AGAIN_MS)).toBe(true);
+    expect(w.elapsed(600_000 + ASK_AGAIN_MS)).toBe(ASK_AGAIN_MS);
   });
 
   it('not while a timer runs, when turned off, or outside Free Play', () => {

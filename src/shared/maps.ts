@@ -130,5 +130,7 @@ export function fmtSize(bytes: number) {
 /** How to get into a loaded map. */
 export const OPEN_UNDERPASS = 'Training → Free Play → Underpass';
 
-/** A key the map picker got while it's open without the focus (Linux): a move, Enter, Backspace or a character. */
+/** The keys that move through a picker's list, take one and close it (Electron's names). */
+export const NAV_KEYS = ['Escape', 'Up', 'Down', 'PageUp', 'PageDown', 'Home', 'End', 'Enter'] as const;
+/** A key a picker got while it's open without the focus (Linux): a move, Enter, Backspace or a character. */
 export type PickerKey = 'Up' | 'Down' | 'PageUp' | 'PageDown' | 'Home' | 'End' | 'Enter' | 'Backspace' | { text: string };

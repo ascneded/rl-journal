@@ -23,6 +23,7 @@ import {
   undoRoutineItem,
 } from '../lib/journal';
 import { fmtMinutes } from '../lib/format';
+import { resumeLabel, resumeRoutine, unfinishedRoutine } from '../lib/routineGo';
 import { afterRoutineAdded, clockLabel, skipRoutineItemNow, startRoutineItemTimer } from '../lib/routineTimer';
 import { confirmDialog, Modal, NumberInput } from './ui';
 import { displayMs, fmtClock, isCount, isEnded, isReady, isRunning } from '../../shared/timer';
@@ -360,6 +361,7 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
 /** Pick a saved routine to start on a day. */
 export function StartRoutineModal({ season, day, onClose }: { season: Season; day: Day; onClose: () => void }) {
   const data = useStore((s) => s.data);
+  const timer = useStore((s) => s.timer);
   const mutate = useStore((s) => s.mutate);
   const navigate = useStore((s) => s.navigate);
   const start = (routineId: string, runNow: boolean) => {
@@ -392,6 +394,7 @@ export function StartRoutineModal({ season, day, onClose }: { season: Season; da
       ) : (
         <div className="stack" style={{ gap: 8 }}>
           {data.routines.map((r) => {
+            const halfway = unfinishedRoutine(day, r.id);
             const already = day.routines?.some((x) => x.routineId === r.id);
             const length = routineLengthLabel(r.items);
             return (
@@ -405,12 +408,27 @@ export function StartRoutineModal({ season, day, onClose }: { season: Season; da
                     {r.items.map((i) => `${activityById(data, i.activityId)?.name ?? '?'} ${fmtItemPlan(i).toLowerCase()}`).join(', ')}
                   </div>
                 </div>
-                <button className="btn small" disabled={!r.items.length} onClick={() => start(r.id, false)}>
-                  Add to day
-                </button>
-                <button className="btn small primary" disabled={!r.items.length} onClick={() => start(r.id, true)} title="Add it and start the first item's timer">
-                  <Play size={13} /> Start now
-                </button>
+                {halfway ? (
+                  <button
+                    className="btn small primary"
+                    title={`Go on with it: ${resumeLabel(data, day, halfway, timer)}`}
+                    onClick={() => {
+                      onClose();
+                      void resumeRoutine({ seasonId: season.id, dayId: day.id, dayRoutineId: halfway.id });
+                    }}
+                  >
+                    <Play size={13} /> Resume
+                  </button>
+                ) : (
+                  <>
+                    <button className="btn small" disabled={!r.items.length} onClick={() => start(r.id, false)}>
+                      Add to day
+                    </button>
+                    <button className="btn small primary" disabled={!r.items.length} onClick={() => start(r.id, true)} title="Add it and start the first item's timer">
+                      <Play size={13} /> Start now
+                    </button>
+                  </>
+                )}
               </div>
             );
           })}

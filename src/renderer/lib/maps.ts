@@ -88,59 +88,40 @@ export function ensureFreeplayActivity(data: AppData, status: LiveStatus, maps: 
   return findOrCreateActivity(data, training.id, 'Freeplay', 'time');
 }
 
-/** How long to be in Free Play before the offer, and how long the offer stays. */
+/** How long to be in Free Play before the question, and how long after a "no" it comes again in the same Free Play. */
 export const OFFER_AFTER_MS = 60_000;
-export const OFFER_SHOWN_MS = 45_000;
-/** Leaving Free Play for less than this (changing the map, a restart) is the same visit. */
+export const ASK_AGAIN_MS = 5 * 60_000;
+/** Leaving Free Play for less than this (changing the map, a restart) doesn't end the stopwatch that follows it. */
 export const SAME_VISIT_MS = 60_000;
 
 /**
- * Decides when to offer tracking Free Play: once per visit, after a minute without a timer. Declined or ignored:
- * not again until the player left Free Play for a while.
+ * Decides when to ask about tracking Free Play: after a minute in it without a timer. The question stays until it's
+ * answered (1.64). After a "no" it comes back once the player left Free Play and returned, or after 5 more minutes in it.
  */
 export class FreeplayWatch {
   private since: number | null = null;
-  private leftAt: number | null = null;
-  private answered = false;
-  private offeredAt: number | null = null;
+  private quietSince: number | null = null;
 
-  /** Call about once a second. True while the offer should be shown. */
-  tick(s: { inFreeplay: boolean; busy: boolean; enabled: boolean; waiting?: boolean }, now: number): boolean {
+  /** Call about once a second. True while the question should be shown. `tracking` = the timer that runs is Free Play's. */
+  tick(s: { inFreeplay: boolean; busy: boolean; enabled: boolean; tracking?: boolean }, now: number): boolean {
     if (!s.inFreeplay) {
-      if (this.since !== null) {
-        this.since = null;
-        this.leftAt = now;
-      }
-      // Leaving while it's asked: no answer needed any more.
-      this.offeredAt = null;
-      if (this.leftAt !== null && now - this.leftAt >= SAME_VISIT_MS) this.answered = false;
+      this.since = this.quietSince = null;
       return false;
     }
-    if (this.since === null) this.since = now;
+    this.since ??= now;
     if (s.busy || !s.enabled) {
-      // Already tracked: the minute starts over when that ends.
+      // Already timed: the minute starts over when that ends. Free Play that was tracked and stopped by hand: like a "no".
       this.since = now;
-      this.offeredAt = null;
+      this.quietSince = s.tracking ? now : null;
       return false;
     }
-    if (this.answered) return false;
-    if (this.offeredAt === null) {
-      if (now - this.since < OFFER_AFTER_MS) return false;
-      this.offeredAt = now;
-    }
-    // Not seen yet (the game is in full screen): its time starts when it can be.
-    if (s.waiting) this.offeredAt = now;
-    if (now - this.offeredAt >= OFFER_SHOWN_MS) {
-      this.answer();
-      return false;
-    }
-    return true;
+    if (this.quietSince !== null) return now - this.quietSince >= ASK_AGAIN_MS;
+    return now - this.since >= OFFER_AFTER_MS;
   }
 
-  /** The user said yes or no (or nothing, for a while). */
-  answer() {
-    this.answered = true;
-    this.offeredAt = null;
+  /** The user said yes or no: quiet for now. */
+  answered(now: number) {
+    this.quietSince = now;
   }
 
   /** Time in Free Play so far, without a timer. */

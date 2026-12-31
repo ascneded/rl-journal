@@ -38,6 +38,7 @@ import { startGamesCheck } from './gamesRuntime';
 import { gameKey, type GameOutcome } from '../shared/games';
 import { outcomeOf } from './lib/missing';
 import { startMaps } from './mapsRuntime';
+import { startRoutinePicker } from './routinesRuntime';
 import { startPad } from './lib/padRuntime';
 
 export function announce(n: AppNotification | undefined) {
@@ -122,7 +123,8 @@ export function startSyncRuntime() {
   // Push settings that the main process needs, now and whenever they change.
   let lastKey = '';
   const pushSettings = () => {
-    const s = useStore.getState().data.settings;
+    const { settings: s, routines } = useStore.getState().data;
+    const hasRoutines = routines.length > 0;
     const main: MainSettings = {
       closeToTray: s.closeToTray,
       startWithWindows: s.startWithWindows,
@@ -149,6 +151,7 @@ export function startSyncRuntime() {
         favorites: s.mapFavorites,
         images: s.mapImages,
       },
+      routines: { hotkey: hasRoutines ? s.routineHotkey : '', pad: hasRoutines && s.padRoutines.length > 0 },
     };
     const key = JSON.stringify([s.liveGameEnabled, s.liveGamePort, main]);
     if (key === lastKey) return;
@@ -163,6 +166,7 @@ export function startSyncRuntime() {
   startGamesCheck(announce);
   startUpdates();
   startMaps();
+  startRoutinePicker();
   startLeaderboard();
 }
 

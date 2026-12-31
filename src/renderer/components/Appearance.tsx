@@ -1,11 +1,12 @@
 // Settings → Appearance: the look (Aurora / Classic), the user's own colors and the app icon.
 import { useEffect, useRef, useState } from 'react';
-import { Check, ImagePlus, Palette, RotateCcw, Sparkles } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, ImagePlus, Maximize2, Palette, RotateCcw, Sparkles } from 'lucide-react';
 import { useStore } from '../store';
 import { Modal, Segmented, Toggle } from './ui';
 import { COLOR_FIELDS, effectiveColors, PALETTES, THEMES, validHex } from '../lib/theme';
 import type { ColorKey, CustomColors, ThemeId } from '../../shared/model';
-import logo from '../../../build/icon.svg';
+import { APP_ICONS, type AppIconChoice } from '../../shared/icons';
+import { ICON_ART } from '../lib/appIcons';
 
 function ThemePreview({ id, colors }: { id: ThemeId; colors: Record<ColorKey, string> }) {
   return (
@@ -141,10 +142,10 @@ function IconPickerModal({ image, onClose }: { image: HTMLImageElement; onClose:
     }
     setBusy(true);
     try {
-      const url = await window.rlj.iconSet(preview);
-      if (!url) throw new Error('not saved');
-      useStore.setState({ appIcon: url });
-      toast({ kind: 'success', title: 'App icon changed', body: 'Used for the window, the taskbar, the tray and your RL Journal NewPath shortcuts.' });
+      const next = await window.rlj.iconSet(preview);
+      if (!next) throw new Error('not saved');
+      useStore.setState({ appIcon: next });
+      toast({ kind: 'success', title: 'App icon changed', body: iconPlaces() });
       onClose();
     } catch {
       toast({ kind: 'error', title: "Couldn't change the icon", body: 'Try another picture.' });
@@ -198,12 +199,95 @@ function IconPickerModal({ image, onClose }: { image: HTMLImageElement; onClose:
   );
 }
 
+interface IconOption {
+  id: AppIconChoice;
+  name: string;
+  desc: string;
+  art: string;
+}
+
+/** Use this icon; true when it's in use now. */
+async function chooseAppIcon(o: IconOption) {
+  const next = await window.rlj.iconChoose(o.id).catch(() => null);
+  if (!next) {
+    useStore.getState().toast({ kind: 'error', title: "Couldn't change the icon", body: 'Try again, or pick another one.' });
+    return false;
+  }
+  useStore.setState({ appIcon: next });
+  useStore.getState().toast({ kind: 'success', title: `App icon: ${o.name}`, body: iconPlaces() });
+  return true;
+}
+
+const iconPlaces = () =>
+  window.rlj.platform === 'win32'
+    ? 'Used for the window, the taskbar, the tray and your RL Journal NewPath shortcuts. Windows can take a moment to show it on shortcuts.'
+    : 'Used for the window, the tray and the app menu. Your desktop can take a moment to show it in the menu.';
+
+/** An icon shown big, with how it looks in the taskbar and the tray; the arrows go to the other icons. */
+function IconViewModal({ options, start, current, onClose }: { options: IconOption[]; start: AppIconChoice; current: AppIconChoice; onClose: () => void }) {
+  const [at, setAt] = useState(() => Math.max(0, options.findIndex((o) => o.id === start)));
+  const icon = options[Math.min(at, options.length - 1)];
+  const go = (by: number) => setAt((i) => (i + by + options.length) % options.length);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') setAt((i) => (i - 1 + options.length) % options.length);
+      if (e.key === 'ArrowRight') setAt((i) => (i + 1) % options.length);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [options.length]);
+  const inUse = icon.id === current;
+  return (
+    <Modal
+      title={icon.name}
+      subtitle={icon.desc}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn ghost" onClick={onClose}>
+            Close
+          </button>
+          <button className="btn primary" disabled={inUse} onClick={async () => (await chooseAppIcon(icon)) && onClose()}>
+            <Check size={15} /> {inUse ? 'In use' : 'Use this icon'}
+          </button>
+        </>
+      }
+    >
+      <div className="icon-view">
+        <button className="icon-btn" title="Previous icon" aria-label="Previous icon" onClick={() => go(-1)}>
+          <ChevronLeft size={22} />
+        </button>
+        <img src={icon.art} alt={icon.name} draggable={false} />
+        <button className="icon-btn" title="Next icon" aria-label="Next icon" onClick={() => go(1)}>
+          <ChevronRight size={22} />
+        </button>
+      </div>
+      <div className="icon-sizes">
+        {[
+          [64, 'Desktop'],
+          [36, 'Taskbar'],
+          [18, 'Tray'],
+        ].map(([px, where]) => (
+          <div key={where}>
+            <img src={icon.art} width={px} height={px} alt="" draggable={false} />
+            <span className="tiny muted">{where}</span>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
 function AppIconCard() {
   const appIcon = useStore((s) => s.appIcon);
   const toast = useStore((s) => s.toast);
   const file = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<HTMLImageElement | null>(null);
-  const isWin = window.rlj.platform === 'win32';
+  const [viewing, setViewing] = useState<AppIconChoice | null>(null);
+  const options: IconOption[] = [
+    ...APP_ICONS.map((i) => ({ id: i.id, name: i.name, desc: i.desc, art: ICON_ART[i.id] })),
+    ...(appIcon.custom ? [{ id: 'custom' as const, name: 'Your picture', desc: 'The picture you picked yourself.', art: appIcon.custom }] : []),
+  ];
   const choose = (f: File | undefined) => {
     if (!f) return;
     if (f.size > 25_000_000) {
@@ -219,44 +303,50 @@ function AppIconCard() {
     };
     reader.readAsDataURL(f);
   };
-  const reset = async () => {
-    await window.rlj.iconReset();
-    useStore.setState({ appIcon: null });
-    toast({ kind: 'success', title: 'Back to the RL Journal NewPath icon' });
-  };
   return (
     <div className="card">
-      <div className="icon-row">
-        <img className="icon-preview" src={appIcon ?? logo} alt="Current app icon" draggable={false} />
+      <div className="row between" style={{ gap: 16, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 220 }}>
           <div style={{ fontWeight: 600 }}>App icon</div>
           <div className="muted small" style={{ marginTop: 2 }}>
-            Use any picture as RL Journal NewPath's icon: the window, {isWin ? 'the taskbar, the tray and your RL Journal NewPath shortcuts' : 'the tray and the app menu entry'}.
-            {isWin ? ' Windows can take a moment to show it on shortcuts.' : ''}
+            Pick an icon, or use any picture of your own. {iconPlaces()}
           </div>
         </div>
-        <div className="row">
-          <button className="btn" onClick={() => file.current?.click()}>
-            <ImagePlus size={15} /> Choose picture…
-          </button>
-          {appIcon && (
-            <button className="btn ghost" onClick={reset}>
-              <RotateCcw size={15} /> Default icon
-            </button>
-          )}
-        </div>
-        <input
-          ref={file}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,image/x-icon"
-          style={{ display: 'none' }}
-          onChange={(e) => {
-            choose(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
+        <button className="btn" onClick={() => file.current?.click()}>
+          <ImagePlus size={15} /> {appIcon.custom ? 'Another picture…' : 'Your own picture…'}
+        </button>
       </div>
+      <div className="icon-picks">
+        {options.map((o) => {
+          const on = appIcon.choice === o.id;
+          return (
+            <div key={o.id} className={`icon-pick ${on ? 'on' : ''}`} data-icon={o.id}>
+              <button className="ip-use" aria-pressed={on} title={on ? `${o.name} is in use` : `Use ${o.name}`} onClick={() => !on && void chooseAppIcon(o)}>
+                <img src={o.art} alt="" draggable={false} />
+                <span className="ip-name">
+                  {o.name}
+                  {on && <Check size={14} />}
+                </span>
+              </button>
+              <button className="icon-btn ip-view" title="See it bigger" aria-label={`See ${o.name} bigger`} onClick={() => setViewing(o.id)}>
+                <Maximize2 size={14} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <input
+        ref={file}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,image/x-icon"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          choose(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
       {picked && <IconPickerModal image={picked} onClose={() => setPicked(null)} />}
+      {viewing && <IconViewModal options={options} start={viewing} current={appIcon.choice} onClose={() => setViewing(null)} />}
     </div>
   );
 }

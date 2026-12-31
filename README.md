@@ -90,6 +90,8 @@ Your journal is never replaced, not by updates and not by running the installer 
 - Save a **routine**: a list of trainings, each with a time, an amount or a stopwatch, e.g. *Freeplay 10 min, 50 shots in a training pack, Kickoffs with a stopwatch* (**Routines** in the sidebar).
 - Start it on any day: it shows as a checklist. Tick items off, or press **Start** to run their timers. With **Auto-next** on, the next item is set up as soon as one is done (its [map](#maps) too), so you can stay in game and press start when you're ready.
 - Each completed item adds its time or amount to the day like any other entry.
+- **Resume:** a routine you began today but didn't finish has a **Resume** button instead of **Start today**. It goes on where you were: the paused timer, or the next training.
+- **Over the game:** press **F4** (or any shortcut you set) while Rocket League is open to see your routines on top of the game. Start one for today or resume one, and you're back in the game with its timer running. Pick with the arrow keys and Enter, the mouse, or your controller: set a button for **Open routines** in **Settings → Timer & overlay → Controller**, move with the D-pad or the left stick, start with Cross / A, close with Circle / B. Works in Borderless or Windowed mode (on Linux, fullscreen too).
 - **5 more minutes:** when a training is done and the next one waits, press **+5** (on the overlay, the timer, or with the done shortcut) to train the last one 5 more minutes first. The time is added to it.
 - **Skip** a training for now (on the routine, the timer or the overlay): the routine goes on, and comes back to what you skipped once the rest is done, in order. Its timer goes on from where you left it.
 - A training counts as done once it has all its time. Finish or skip it earlier and the time so far is logged, and the routine comes back for the rest at the end.
@@ -110,14 +112,14 @@ Your journal is never replaced, not by updates and not by running the installer 
 ### Training timer and in-game overlay
 - **Timer:** pick what you're training, enter how long, and click **Timer**. When the time is up it's added to the day by itself, with your description.
 - **Stopwatch:** don't know how long you'll train? Click **Stopwatch**. It counts up from 0, and when you stop it the time you trained is added to the day.
-- **Free Play tracking:** after a minute in Free Play, RL Journal NewPath offers to track it, in the overlay and in the app. With the game in full screen on Windows, the question waits in the app instead, so it doesn't take you out of the game; the pause shortcut says yes from inside the game. Say yes and a stopwatch runs from when you started. It pauses when you leave, goes on if you come back within a minute, and is logged if you don't. Turn it off, or choose what it's logged as, in **Settings → Timer & overlay**.
+- **Free Play tracking:** after a minute in Free Play, RL Journal NewPath offers to track it, in the overlay and in the app. With the game in full screen on Windows, the question waits in the app instead, so it doesn't take you out of the game; the pause shortcut says yes from inside the game. The question waits until you answer; after a no it comes back when you return to Free Play later, or after 5 more minutes in it. Say yes and a stopwatch runs from when you started. It pauses when you leave, goes on if you come back within a minute, and is logged if you don't. Turn it off, or choose what it's logged as, in **Settings → Timer & overlay**.
 - Pause, resume, stop (logs the time so far) or cancel from the top bar, or from the timer card on the day page.
 - **Started too early?** Turn on the **Restart button** in **Settings → Timer & overlay** (it's off by default), then press **Restart** (in the routine list, the timer popup, or on the overlay in the first minute): the clock goes back to the start and waits until you press Start. Nothing is logged.
 - **Need more time?** When a timer reaches 0:00 it waits for you: type how many minutes to add in the top bar, the routine list or the timer popup (press **+** / **Add time**), or press **+5** on the overlay to keep going, or the pause shortcut in game for 5 more minutes. The whole time is logged when you press done.
 - While Rocket League is running, a small **overlay at the top of the screen** shows the time left and what it's for, with a pause button that doesn't take focus away from the game.
 - Press **Ctrl + Alt + P** to pause or resume and **Ctrl + Alt + O** to stop and log, also while you're in game (the game keeps the mouse to itself, so shortcuts are the surest way). Set any key or combination you like in Settings (click and press the keys), or turn them off.
 - **Close the overlay** with its **✕** or **Ctrl + Alt + H**: the timer keeps going, and the overlay stays away for the rest of the routine. Press the shortcut again (or use the timer in the top bar) to bring it back.
-- **Controller shortcuts:** pause, finish and skip with your controller (PlayStation, Xbox and others), also in game. Set them in **Settings → Timer & overlay → Controller**: click, hold the buttons, let go. The game gets the same presses, so pick buttons you don't use in game, or a combo.
+- **Controller shortcuts:** pause, finish, skip and open your routines with your controller (PlayStation, Xbox and others), also in game. Set them in **Settings → Timer & overlay → Controller**: click, hold the buttons, let go. The game gets the same presses, so pick buttons you don't use in game, or a combo. When the overlay asks something, hold the pause button for yes or the done button for no; a short press doesn't answer.
 - **GameSir Tarantula 8K:** its extra buttons (C1–C4, T1–T3, L4, R4, Share) work as shortcuts too, on Windows and Linux, and the game never sees those. The controller has to be in PC mode (hold **Home + X** for 2 seconds). Windows needs nothing else. Linux only lets the app read them with permission. If you use [Deadband](https://github.com/broroeror/deadband) you already gave it; otherwise run this once and plug the controller in again:
 
   ```bash
@@ -155,7 +157,7 @@ RL Journal NewPath uses Rocket League's official [Stats API](https://www.rocketl
 - Two looks: **Aurora** (new in 1.7, the default: glass panels, glowing accents and bolder type) and **Classic** (the original look). Switch in **Settings → Appearance**, where you can also choose to show long times in days (1d 4h 20m) or only in hours and minutes (28h 20m).
 - Settings work like a game's settings menu: tabs across the top (Appearance, Sections & activities, Games & logging, Timer & overlay, App & updates, Your data); the left and right arrow keys switch between them.
 - **Your own colors:** start from a set (*Purple haze*, *Toxic*, *Champion gold*, *Ice*, *Crimson*, *Mono*…) or pick the accent, second accent, background, cards, text, wins and losses yourself. They work with both looks.
-- **Any picture as the app icon:** the window, the taskbar, the tray and your RL Journal NewPath shortcuts (Windows) or the app-menu entry (Linux) use it. Choose whether it fills the square and has rounded corners; *Default icon* brings the RL Journal NewPath icon back.
+- **App icon:** choose between three icons (*Red blade*, *Comet* and *Sunset*; you can look at each one big first), or use any picture of your own. The window, the taskbar, the tray and your RL Journal NewPath shortcuts (Windows) or the app-menu entry (Linux) use it. For your own picture, choose whether it fills the square and has rounded corners.
 
 ![Appearance](docs/screenshots/appearance.png)
 
@@ -188,7 +190,7 @@ npm run dist:linux   # Linux AppImage → release/ (run on Linux)
 Handy for development:
 
 - `node scripts/fake-stats-api.mjs 49124 YourName session` pretends to be Rocket League: freeplay, then a Ranked 3s win, then an Honor Duel. Pass a playlist id instead of `session` for a single match (11 = Ranked 2s, 3 = Casual 3s, 53 = Honor Duel), or `cancelled` for a match that's called off before kickoff.
-- `npm run icon` renders `build/icon.svg` (the app icon) to the PNGs the installers use.
+- `npm run icon` renders `build/icon.svg` (the app icon) to the PNGs the installers use, and the other icons (`build/icon-*.svg`) to `assets/`.
 - `RLJ_USER_DATA=<folder>` runs the app with a separate data folder.
 
 ### Windows and Linux, always
