@@ -50,7 +50,11 @@ app=$!
 has 60 'game connection: waiting' || fail "the app didn't start"
 for _ in $(seq 1 20); do rl="$(xdotool search --name '^Rocket League \(64' 2>/dev/null | head -n 1)"; [ -n "$rl" ] && break; sleep 0.5; done
 [ -n "$rl" ] || fail "no stand-in game window"
-xdotool windowactivate "$rl"
+in_front() { [ "$(xdotool getactivewindow 2>/dev/null)" = "$rl" ]; }
+# (The app's own window comes to the front a moment after it says it's ready.)
+sleep 2
+for _ in $(seq 1 10); do xdotool windowactivate "$rl"; sleep 1; in_front && break; done
+in_front || fail "the stand-in game isn't in front"
 
 # The app looks for the game every now and then (12 s), and the engine shows a controller from its first press on.
 for _ in $(seq 1 25); do press rb 1; grep -qF 'routine picker opened' "$log" && break; done
@@ -65,6 +69,7 @@ press a
 has 5 '"mode":"down","minutes":20' || fail "down, up, stick down and A didn't start the second routine"
 times 5 1 'routine picker closed' || fail "the routines didn't close"
 sleep 0.5
+in_front || fail "the game isn't in front after starting"
 press start
 times 3 1 'timer toggle {"source":"controller","running":true}' || fail "Start didn't pause the timer"
 press rb 1
@@ -94,6 +99,7 @@ press "start 1.4" 2.5
 has 3 'overlay prompt {"kind":"freeplay","answer":"yes","source":"controller"}' || fail "holding Start didn't say yes"
 has 5 '"mode":"up"' || fail "Free Play isn't being tracked"
 [ "$(count 'timer toggle')" = 2 ] || fail "the hold that said yes paused the timer as well"
+grep -q 'timer paused' "$log" && fail "a timer was paused by itself"
 press start
 times 3 2 'timer toggle {"source":"controller","running":true}' || fail "Start doesn't pause the Free Play timer"
 echo "---- main.log"
