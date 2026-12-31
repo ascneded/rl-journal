@@ -15,7 +15,7 @@ import { GameRecords, lookUpGames } from './gameRecords';
 import { rlLogDirs, RlLogReader } from './rlLog';
 import { isAddTime, isCount, isEnded, isReady, isRunning, type TimerAction, type TimerCompletion, type TimerSource } from '../shared/timer';
 import { TimerService } from './timer';
-import { createForegroundReader, createFullscreenReader, inGame, type Foreground, type ForegroundReader } from './gameFocus';
+import { createForegroundReader, createFullscreenReader, inGame, rememberFront, type Foreground, type ForegroundReader } from './gameFocus';
 import { AwayPauser, awayTiming, type Where } from '../shared/awayPause';
 import { PadExtraReader, systemPadIo } from './padExtra';
 import { windowsXInput, XboxReader } from './xinput';
@@ -558,9 +558,10 @@ const picker = new GamePicker({
   positionFile: path.join(app.getPath('userData'), 'map-picker.json'),
   keepGameFocus: onX11(),
   log,
+  onOpening: () => routinePicker.hide(),
+  rememberFront: () => rememberFront(log),
   onToggle: (open) => {
-    if (open) routinePicker.hide();
-    else pickerClosedAt = Date.now();
+    if (!open) pickerClosedAt = Date.now();
     overlay.update();
     if (open) void maps.refreshStatus();
   },
@@ -579,10 +580,11 @@ const routinePicker = new GamePicker({
   positionFile: path.join(app.getPath('userData'), 'routine-picker.json'),
   keepGameFocus: onX11(),
   log,
+  onOpening: () => picker.hide(),
+  rememberFront: () => rememberFront(log),
   onToggle: (open) => {
-    if (open) picker.hide();
-    else pickerClosedAt = Date.now();
-    if (open) routineState = null;
+    if (!open) pickerClosedAt = Date.now();
+    else routineState = null;
     // The app window fills it in, reads the controller for it and starts what's picked.
     send('routines:open', open);
     syncRoutineHotkey();

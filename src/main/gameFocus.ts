@@ -151,6 +151,33 @@ function windowsReader(): ForegroundReader {
   return reader;
 }
 
+let win32Front: { get(): number; set(hwnd: number): void } | null = null;
+/**
+ * Windows: remembers which window is in front now. The function it gives back puts that one in front again when `own` (a
+ * window of ours, about to hide) still has the focus: hiding a window leaves the focus on it, so the game would get no
+ * keys and no controller until it's clicked. After a click somewhere else, that window keeps the focus.
+ */
+export function rememberFront(log: Log): (own: Buffer) => void {
+  if (process.platform !== 'win32') return () => undefined;
+  try {
+    if (!win32Front) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const user32 = require('koffi').load('user32.dll');
+      const get = user32.func('intptr __stdcall GetForegroundWindow()');
+      const set = user32.func('int __stdcall SetForegroundWindow(intptr hWnd)');
+      win32Front = { get: () => Number(get()), set: (hwnd) => void set(hwnd) };
+    }
+    const front = win32Front;
+    const before = front.get();
+    return (own) => {
+      if (before && front.get() === (own.length >= 8 ? Number(own.readBigInt64LE()) : own.readInt32LE())) front.set(before);
+    };
+  } catch (err) {
+    log('window in front unavailable', String((err as Error)?.message ?? err));
+    return () => undefined;
+  }
+}
+
 /**
  * Windows: does a program run in real (exclusive) full screen now? Borderless doesn't count. Null = can't tell.
  */

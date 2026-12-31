@@ -26,6 +26,10 @@ export interface PickerHooks {
   /** Remembers where the user moved it. */
   positionFile: string;
   onToggle: (open: boolean) => void;
+  /** Right before it opens: time to close the other one, so its keys are free and the game is what's in front. */
+  onOpening?: () => void;
+  /** Remembers the window in front (the game); called when this one closes, that window gets the focus back. */
+  rememberFront?: () => (own: Buffer) => void;
   /** Open without taking the focus, with the keys grabbed (Linux on X11). */
   keepGameFocus?: boolean;
   log?: (...args: unknown[]) => void;
@@ -37,6 +41,7 @@ export class GamePicker {
   private ready = false;
   private offset: { x: number; y: number } | null = null;
   private grabbed: string[] = [];
+  private giveBack: ((own: Buffer) => void) | null = null;
   private dragFrom: { cursor: { x: number; y: number }; win: number[] } | null = null;
 
   constructor(private hooks: PickerHooks) {
@@ -67,7 +72,9 @@ export class GamePicker {
   }
 
   private show() {
+    this.hooks.onOpening?.();
     const win = this.ensure();
+    this.giveBack = this.hooks.rememberFront?.() ?? null;
     this.open = true;
     this.place(win);
     const keep = !!this.hooks.keepGameFocus;
@@ -98,7 +105,7 @@ export class GamePicker {
     log(`${this.hooks.name} closed`);
     if (this.win && !this.win.isDestroyed()) {
       this.remember(this.win);
-      // Hiding the active window hands the focus to the one below it: the game.
+      this.giveBack?.(this.win.getNativeWindowHandle());
       this.win.hide();
     }
     this.hooks.onToggle(false);

@@ -105,7 +105,9 @@ in_front || fail "the game isn't in front any more"
 entry="$HOME/.local/share/applications/rl-journal.desktop"
 icons="$HOME/.local/share/icons/hicolor/512x512/apps"
 main="$(window '^RL Journal NewPath$')"
-icon() { xprop -id "$main" _NET_WM_ICON | md5sum; }
+# (Written out as numbers: xprop only draws small icons, and stops after 500,000 bytes.)
+icon() { xprop -id "$main" -len 20000000 -f _NET_WM_ICON 32x ' = $0+\n' _NET_WM_ICON | md5sum; }
+xprop -id "$main" -len 20000000 -f _NET_WM_ICON 32x ' = $0+\n' _NET_WM_ICON | head -c 60 | grep -q 0x || fail "the window has no icon"
 menu() { for _ in $(seq 1 20); do grep -qx "Icon=$1" "$entry" 2>/dev/null && return 0; sleep 0.25; done; return 1; }
 menu rl-journal || fail "no menu entry with the normal icon"
 before="$(icon)"
