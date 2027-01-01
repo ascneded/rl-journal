@@ -95,6 +95,8 @@ Your journal is never replaced, not by updates and not by running the installer 
 - **5 more minutes:** when a training is done and the next one waits, press **+5** (on the overlay, the timer, or with the done shortcut) to train the last one 5 more minutes first. The time is added to it.
 - **Skip** a training for now (on the routine, the timer or the overlay): the routine goes on, and comes back to what you skipped once the rest is done, in order. Its timer goes on from where you left it.
 - A training counts as done once it has all its time. Finish or skip it earlier and the time so far is logged, and the routine comes back for the rest at the end.
+- **Change a training on the day:** click its time in the routine to pick another time, or switch between a timer and a stopwatch. If its timer is already on, it goes on from the same point. This only changes that day; the saved routine stays as it is.
+- **Do the full time anyway:** if you already trained something outside the routine, press **Do the full 15m** under it to do the whole training. What you logged before stays on the day, and **Count … again** brings it back.
 - A finished routine folds to one line on the day page; click it to see everything you did.
 - Whatever you log that day for an item's activity counts towards it, before or after you add the routine: items you already did are ticked off, partly done ones show what's left, and if you did more, the item shows what you really did. Ticking an item only adds what's still missing, so nothing is counted twice.
 

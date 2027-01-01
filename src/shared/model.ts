@@ -143,6 +143,11 @@ export interface DayRoutineItem extends RoutineItem {
    */
   separate?: boolean;
   /**
+   * 1.65 (owner's wish, "do the full time anyway"): what was logged outside the routine and doesn't count for this item
+   * (minutes, or a count), with `separate`. It doesn't go to another item instead.
+   */
+  setAside?: number;
+  /**
    * Skipped (1.11.2): the routine went on without it and comes back to it once everything else is done.
    * A rising number, so items skipped again come back after the others, in order.
    */

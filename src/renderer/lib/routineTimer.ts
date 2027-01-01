@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import {
   activityById,
   canSkipRoutineItem,
+  changeRoutineItem,
   findDayRoutine,
   findSeason,
   itemKind,
@@ -13,11 +14,12 @@ import {
   routineItemStates,
   sectionById,
   skipRoutineItem,
+  type RoutineItemChange,
 } from './journal';
 import { plural } from './format';
 import { confirmDialog } from '../components/ui';
 import { replaceTimerQuestion } from '../components/TimerPill';
-import { earlyMinutes, elapsedMs, fmtClock, isCount, isEnded, isReady, logsBeforeNext, MORE_MINUTES, type TimerStart, type TimerState } from '../../shared/timer';
+import { earlyMinutes, elapsedMs, fmtClock, isCount, isEnded, isReady, isRunning, logsBeforeNext, MORE_MINUTES, type TimerStart, type TimerState } from '../../shared/timer';
 import type { Day, DayRoutineItem } from '../../shared/model';
 import { prepareTraining } from '../mapsRuntime';
 
@@ -40,9 +42,10 @@ export function clockLabel(day: Day, item: DayRoutineItem): string {
  * stopped early goes on from where its clock was), a stopwatch for a 'stopwatch' item, and for an 'amount' item a count: the amount waits on the overlay with a done
  * button (no clock). `ask` confirms first if another timer is running. `ready` sets it up without
  * starting it (auto-next): it waits until the user starts it. `more`: `after` = the training that was just done
- * (it can still get 5 more minutes); `extra` = that many more minutes for an item that's already done.
+ * (it can still get 5 more minutes); `extra` = that many more minutes for an item that's already done; `sameMap` = it was
+ * on already, so its map isn't loaded again.
  */
-export async function startRoutineItemTimer(ref: RoutineItemRef, ask = true, ready = false, more: { after?: TimerStart['after']; extra?: number } = {}): Promise<boolean> {
+export async function startRoutineItemTimer(ref: RoutineItemRef, ask = true, ready = false, more: { after?: TimerStart['after']; extra?: number; sameMap?: boolean } = {}): Promise<boolean> {
   const { data, timer, toast } = useStore.getState();
   const day = findSeason(data, ref.seasonId)?.days.find((d) => d.id === ref.dayId);
   const dr = day ? findDayRoutine(day, ref.dayRoutineId) : undefined;
@@ -80,7 +83,28 @@ export async function startRoutineItemTimer(ref: RoutineItemRef, ask = true, rea
     routine: { dayRoutineId: dr.id, itemId: item.id },
   });
   // Its map (or Free Play), if it has one.
-  prepareTraining(act.id, false, item);
+  if (!more.sameMap) prepareTraining(act.id, false, item);
+  return true;
+}
+
+/**
+ * Change an item of a routine on a day: its kind of timer, its time, or the full time anyway (1.65). Its timer, if it's on,
+ * goes on as the new one from the same point. False = not possible, nothing changed.
+ */
+export async function changeRoutineItemNow(ref: RoutineItemRef, change: RoutineItemChange): Promise<boolean> {
+  const { timer, mutate } = useStore.getState();
+  const own = timer?.routine?.dayRoutineId === ref.dayRoutineId && timer.routine.itemId === ref.itemId ? timer : null;
+  if (own && (isEnded(own) || own.extra)) return false;
+  const ran = own && !isCount(own) ? { elapsedMs: elapsedMs(own), logged: own.resume?.loggedMinutes ?? 0 } : undefined;
+  let changed = false;
+  mutate((d) => {
+    const day = findSeason(d, ref.seasonId)?.days.find((x) => x.id === ref.dayId);
+    changed = !!day && changeRoutineItem(day, ref.dayRoutineId, ref.itemId, change, ran);
+  });
+  if (!changed || !own) return changed;
+  // Running, or only paused because you're out of the game: it keeps running.
+  const going = !isCount(own) && (isRunning(own) || own.pausedBy === 'away');
+  await startRoutineItemTimer(ref, false, !going, { after: own.after, sameMap: true });
   return true;
 }
 

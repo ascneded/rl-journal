@@ -2508,6 +2508,69 @@ textarea.input.desc {
   color: var(--good);
 }
 
+/* 1.65: change a training's timer on the day, and do the full time anyway. */
+.ri-full {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 2px;
+}
+
+.ri-link,
+.ri-change {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ri-link {
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.ri-link:hover {
+  text-decoration: underline;
+}
+
+.ri-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 7px;
+}
+
+.ri-change:hover,
+.ri-change[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.ri-change .chev {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.ri-change[aria-expanded='true'] .chev {
+  transform: rotate(180deg);
+}
+
+.routine-item:has(.ri-edit) {
+  flex-wrap: wrap;
+}
+
+.ri-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 100%;
+  padding: 4px 0 4px 32px;
+}
+
 .routine-item .ri-time .muted {
   font-weight: 500;
 }

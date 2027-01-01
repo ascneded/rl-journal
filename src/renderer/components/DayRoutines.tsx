@@ -4,6 +4,7 @@ import { Check, ChevronDown, ListChecks, MonitorUp, Pause, PenLine, Play, Plus, 
 import { useStore } from '../store';
 import {
   activityById,
+  canBeAmount,
   canSkipRoutineItem,
   completeRoutineItem,
   findDayRoutine,
@@ -24,14 +25,14 @@ import {
 } from '../lib/journal';
 import { fmtMinutes } from '../lib/format';
 import { resumeLabel, resumeRoutine, unfinishedRoutine } from '../lib/routineGo';
-import { afterRoutineAdded, clockLabel, skipRoutineItemNow, startRoutineItemTimer } from '../lib/routineTimer';
-import { confirmDialog, Modal, NumberInput } from './ui';
+import { afterRoutineAdded, changeRoutineItemNow, clockLabel, skipRoutineItemNow, startRoutineItemTimer } from '../lib/routineTimer';
+import { confirmDialog, Modal, NumberInput, Segmented } from './ui';
 import { displayMs, fmtClock, isCount, isEnded, isReady, isRunning } from '../../shared/timer';
 import { AddTimeButtons, useTick, RESTART_TITLE, timerActions, useRestartable } from './TimerPill';
 import { PlaceChip } from './TrainingPlace';
 import { itemPlace } from '../lib/maps';
 import { prepareTraining } from '../mapsRuntime';
-import type { Day, DayRoutine, DayRoutineItem, Season } from '../../shared/model';
+import type { Day, DayRoutine, DayRoutineItem, RoutineItemKind, Season } from '../../shared/model';
 import type { RoutineItemState } from '../lib/journal';
 
 function useDayMutate(seasonId: string, dayId: string) {
@@ -85,6 +86,8 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
   const toast = useStore((s) => s.toast);
   const mutateDay = useDayMutate(season.id, day.id);
   const [logging, setLogging] = useState<{ itemId: string; value: string } | null>(null);
+  // 1.65 (owner's wish): another kind of timer or another time for one training, only on this day.
+  const [editing, setEditing] = useState<{ itemId: string; kind: RoutineItemKind; value: string } | null>(null);
   const states = routineItemStates(day);
   const stateOf = (id: string): RoutineItemState => states.get(id) ?? { progress: 0, done: false, remaining: 0, outside: 0 };
   const p = routineProgress(day, dr);
@@ -120,6 +123,15 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
     const list = d ? findDayRoutine(d, dr.id) : undefined;
     const n = d && list ? nextRoutineItem(d, list) : undefined;
     if (n) prepareTraining(n.activityId, false, n);
+  };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    const value = Number(editing.value);
+    if (editing.kind !== 'stopwatch' && !(value > 0)) return;
+    const { itemId, kind } = editing;
+    if (await changeRoutineItemNow(ref(itemId), { kind, value: kind === 'stopwatch' ? undefined : value })) setEditing(null);
+    else toast({ kind: 'info', title: 'Nothing changed', body: kind === 'time' ? 'You already have that much time on this training. Pick more minutes, or do the full time anyway.' : 'This training already has time on it.' });
   };
 
   const logAmount = () => {
@@ -222,6 +234,20 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
           const isLogging = logging?.itemId === item.id && !st.done;
           // Its timer was left halfway: it goes on from there.
           const clock = live ? '' : clockLabel(day, item);
+          const edit = editing?.itemId === item.id && !st.done && !(live && isEnded(live)) ? editing : null;
+          const canEdit = !!act && !st.done && !(live && (isEnded(live) || live.extra));
+          // 1.65 (owner's wish): trained outside the routine, but you can still do the full time.
+          const canFull = !!act && st.outside > 0 && !item.done && !(live && (isEnded(live) || live.extra));
+          const plan = itemTarget(item);
+          const value =
+            live && !isCount(live) ? (
+              <span className="live-clock">
+                {isReady(live) && <span className="ri-ready">Ready · </span>}
+                {isEnded(live) ? '0:00' : fmtClock(displayMs(live))}
+              </span>
+            ) : (
+              <ItemValue item={item} st={st} />
+            );
           return (
             <div
               key={item.id}
@@ -238,15 +264,33 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
                 <div className="tiny muted ellipsis">
                   {act ? sectionLabel(data, act.sectionId) : ''}
                   {item.note ? ` · ${item.note}` : ''}
-                  {st.outside ? <span className="ri-prior"> · {fmtItemValue(item, st.outside)} logged outside the routine</span> : null}
                   {item.skips && !st.done && !live ? (
                     <span className="ri-skipped"> · {clock || (st.progress && st.remaining ? `${fmtItemValue(item, st.remaining)} to go` : 'skipped')}, comes back at the end</span>
                   ) : clock ? (
                     <span className="ri-skipped"> · {clock}</span>
                   ) : null}
                 </div>
+                {st.outside ? (
+                  <div className="tiny ri-full">
+                    <span className="ri-prior">{fmtItemValue(item, st.outside)} logged outside the routine</span>
+                    {canFull && (
+                      <button className="ri-link" title="Don't count it here: do this training in full. What you logged stays on the day." onClick={() => void changeRoutineItemNow(ref(item.id), { full: true })}>
+                        {plan === undefined ? 'Do it anyway' : `Do the full ${fmtItemValue(item, plan)}`}
+                      </button>
+                    )}
+                  </div>
+                ) : item.setAside && !st.done && plan !== undefined ? (
+                  <div className="tiny ri-full">
+                    <span className="muted">Doing the full {fmtItemValue(item, plan)}</span>
+                    {!live && (
+                      <button className="ri-link" title="Count what you logged outside the routine again" onClick={() => void changeRoutineItemNow(ref(item.id), { full: false })}>
+                        Count the {fmtItemValue(item, item.setAside)} again
+                      </button>
+                    )}
+                  </div>
+                ) : null}
               </div>
-              {act && !st.done && !isLogging && <PlaceChip place={itemPlace(item, act)} onLoad={() => prepareTraining(act.id, true, item)} />}
+              {act && !st.done && !isLogging && !edit && <PlaceChip place={itemPlace(item, act)} onLoad={() => prepareTraining(act.id, true, item)} />}
               {isLogging ? (
                 <div className="row" style={{ gap: 4 }}>
                   <div className="input-suffix small-suffix" style={{ width: 92 }}>
@@ -259,13 +303,18 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
                 </div>
               ) : (
                 <div className="ri-time">
-                  {live && !isCount(live) ? (
-                    <span className="live-clock">
-                      {isReady(live) && <span className="ri-ready">Ready · </span>}
-                      {isEnded(live) ? '0:00' : fmtClock(displayMs(live))}
-                    </span>
+                  {canEdit ? (
+                    <button
+                      className="ri-change"
+                      aria-expanded={!!edit}
+                      title="Change the time, or switch between timer and stopwatch (only for this day)"
+                      onClick={() => setEditing(edit ? null : { itemId: item.id, kind, value: plan ? String(plan) : '' })}
+                    >
+                      {value}
+                      <ChevronDown size={13} className="chev" />
+                    </button>
                   ) : (
-                    <ItemValue item={item} st={st} />
+                    value
                   )}
                 </div>
               )}
@@ -320,6 +369,29 @@ function DayRoutineCard({ season, day, dr }: { season: Season; day: Day; dr: Day
                     <Timer size={15} />
                   </button>
                 ))}
+              {edit && (
+                <div className="ri-edit">
+                  <Segmented
+                    value={edit.kind}
+                    options={[
+                      { value: 'time' as RoutineItemKind, label: 'Timer' },
+                      { value: 'stopwatch' as RoutineItemKind, label: 'Stopwatch' },
+                      ...(canBeAmount(item) && !(live && !isCount(live) && !isReady(live)) ? [{ value: 'amount' as RoutineItemKind, label: 'Amount' }] : []),
+                    ]}
+                    onChange={(k) => setEditing({ ...edit, kind: k, value: k === kind && plan ? String(plan) : k === 'stopwatch' || edit.kind === 'stopwatch' ? edit.value : '' })}
+                  />
+                  {edit.kind !== 'stopwatch' && (
+                    <div className="input-suffix small-suffix" style={{ width: 92 }}>
+                      <NumberInput value={edit.value} onChange={(v) => setEditing({ ...edit, value: v })} placeholder="0" onEnter={() => void saveEdit()} />
+                      <span className="suffix">{edit.kind === 'time' ? 'min' : '×'}</span>
+                    </div>
+                  )}
+                  <button className="btn small primary" disabled={edit.kind !== 'stopwatch' && !(Number(edit.value) > 0)} onClick={() => void saveEdit()}>
+                    Save
+                  </button>
+                  <span className="muted tiny">Only for this day</span>
+                </div>
+              )}
             </div>
           );
         })}

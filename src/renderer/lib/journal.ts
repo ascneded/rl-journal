@@ -1878,6 +1878,8 @@ export function routineItemStates(day: Day): Map<string, RoutineItemState> {
       progress.set(i.id, own);
       left = round2(left - own);
     }
+    // "Do the full time anyway": what was set aside for an item doesn't count for another one either.
+    left = round2(Math.max(0, left - list.reduce((a, i) => a + (i.setAside ?? 0), 0)));
     // Items the user unticked while other work covered them only count what they log themselves.
     const shared = list.filter((i) => !i.separate);
     for (const i of shared) {
@@ -1969,6 +1971,77 @@ export function routineClock(day: Day, item: DayRoutineItem): { durationMs: numb
   const loggedMinutes = Math.max(0, round2(c.logged + since));
   if (itemKind(item) === 'stopwatch') return { durationMs: 0, elapsedMs, loggedMinutes };
   return c.durationMs - elapsedMs >= 1000 ? { durationMs: c.durationMs, elapsedMs, loggedMinutes } : null;
+}
+
+/** 1.65: a change to an item of a routine on a day, only for that day. */
+export type RoutineItemChange =
+  /** Another kind of timer, or another time / amount (`value`). */
+  | { kind: RoutineItemKind; value?: number }
+  /** Do the full time, whatever was logged outside the routine (false: count that again). */
+  | { full: boolean };
+
+/** Whether an item can become an amount: not once time was trained for it. */
+export function canBeAmount(item: DayRoutineItem) {
+  return itemMeasure(item) === 'amount' || (!item.loggedMinutes && !item.clock);
+}
+
+/**
+ * Change an item of a routine on a day (1.65, owner's wish). What was trained for it stays: its clock (`ran` = its timer
+ * as it is now, else the one it was left with) goes on from the same point. Returns false, with nothing changed,
+ * when it's done or the new time isn't more than what it already has.
+ */
+export function changeRoutineItem(day: Day, dayRoutineId: string, itemId: string, change: RoutineItemChange, ran?: { elapsedMs: number; logged: number }) {
+  const list = findDayRoutine(day, dayRoutineId)?.items;
+  const index = list?.findIndex((i) => i.id === itemId) ?? -1;
+  if (!list || index < 0) return false;
+  const before = list[index];
+  const st = routineItemState(day, itemId);
+  const left = routineClock(day, before);
+  const clock = ran ?? (left ? { elapsedMs: left.elapsedMs, logged: left.loggedMinutes } : undefined);
+  const trained = !!clock && clock.elapsedMs >= 1000;
+  let item: DayRoutineItem = { ...before };
+  delete item.clock;
+  const ownOnly = (outside: number) => {
+    item.separate = true;
+    if (outside > 0) item.setAside = round2((item.setAside ?? 0) + outside);
+  };
+  const countAll = () => {
+    delete item.separate;
+    delete item.setAside;
+  };
+  if ('full' in change) {
+    // (An item covered by other work is done, but can still be done in full.)
+    if (before.done || (change.full && !(st.outside > 0))) return false;
+    if (change.full) ownOnly(st.outside);
+    else countAll();
+  } else {
+    if (st.done) return false;
+    if (change.kind === 'amount' && (trained || !canBeAmount(before))) return false;
+    const was = itemKind(before);
+    item = tidyItem({ ...item, kind: change.kind, minutes: change.kind === 'time' ? change.value ?? 0 : 0, amount: change.kind === 'amount' ? change.value : undefined });
+    if (!routineItemValid(item)) return false;
+    if (was !== change.kind && (was !== 'time' || change.kind === 'amount')) countAll();
+    // (What was logged outside the routine for it doesn't go to another item.)
+    else if (change.kind === 'stopwatch' && was === 'time' && st.outside > 0) ownOnly(st.outside);
+  }
+  list[index] = item;
+  let now = routineItemState(day, itemId);
+  if ('kind' in change && change.kind === 'stopwatch' && now.progress > 0) {
+    // A stopwatch counts as done with any time on it: this one is only done once its own stopwatch is stopped.
+    ownOnly(now.outside);
+    now = routineItemState(day, itemId);
+  }
+  const target = itemTarget(item);
+  const logged = trained ? clock.logged : 0;
+  // The length of its timer: what it still needs, and what's on its clock already.
+  const durationMs = itemKind(item) === 'time' ? Math.round(((target ?? 0) - now.progress + logged) * 60_000) : 0;
+  const enough = itemKind(item) !== 'time' || durationMs - (trained ? clock.elapsedMs : 0) >= 1000;
+  if ('kind' in change && (now.done || !enough)) {
+    list[index] = before;
+    return false;
+  }
+  if (trained && !now.done && enough) item.clock = { elapsedMs: Math.round(clock.elapsedMs), durationMs, logged: round2(logged), progress: now.progress };
+  return true;
 }
 
 /** An item can be skipped while it isn't done and something else in its routine still is to do. */
